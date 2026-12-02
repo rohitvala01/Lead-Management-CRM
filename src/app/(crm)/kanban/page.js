@@ -116,7 +116,7 @@ export default function KanbanPage() {
                 </div>
 
                 {colLeads.length === 0 ? (
-                  <div className="rounded-xl border border-dashed border-slate-300/80 bg-white/40 py-4 text-center text-xs text-slate-400">
+                  <div className="rounded-xl border border-dashed border-slate-300/80 bg-white/40 py-4 text-center text-xs font-medium text-slate-500">
                     No leads in {col.label} — drag a lead here
                   </div>
                 ) : (
