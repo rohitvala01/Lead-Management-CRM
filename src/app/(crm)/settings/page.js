@@ -14,6 +14,7 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { useCrm } from "@/context/CrmContext";
+import IntegrationsManager from "@/components/IntegrationsManager";
 
 const INDUSTRIES = [
   "IT & Software",
@@ -138,7 +139,8 @@ export default function SettingsPage() {
   };
 
   return (
-    <form onSubmit={handleSave} className="w-full space-y-6">
+    <div className="w-full space-y-6">
+      <form onSubmit={handleSave} className="w-full space-y-6">
       {/* Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
@@ -593,6 +595,9 @@ export default function SettingsPage() {
           )}
         </div>
       </div>
-    </form>
+      </form>
+
+      <IntegrationsManager />
+    </div>
   );
 }
