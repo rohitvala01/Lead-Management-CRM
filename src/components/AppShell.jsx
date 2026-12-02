@@ -12,9 +12,12 @@ import {
   LogOut,
   Menu,
   X,
+  Sun,
+  Moon,
 } from "lucide-react";
 import { useCrm } from "@/context/CrmContext";
 import { useConfirm } from "@/context/ConfirmContext";
+import { useTheme } from "@/context/ThemeContext";
 import FollowUpNotifier from "@/components/FollowUpNotifier";
 import CrmLogo from "@/components/CrmLogo";
 
@@ -29,6 +32,7 @@ export default function AppShell({ children }) {
   const pathname = usePathname();
   const { user, settings, loading, logout } = useCrm();
   const confirmAction = useConfirm();
+  const { theme, toggleTheme } = useTheme();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const handleLogout = async () => {
@@ -171,6 +175,19 @@ export default function AppShell({ children }) {
           </span>
         </div>
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            className="rounded-xl border border-slate-200 bg-white p-2 text-slate-600 hover:bg-slate-50 transition-colors cursor-pointer"
+            title={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
+            aria-label="Toggle theme"
+          >
+            {theme === "dark" ? (
+              <Sun className="h-4 w-4 text-amber-400" />
+            ) : (
+              <Moon className="h-4 w-4" />
+            )}
+          </button>
           <FollowUpNotifier />
           <button
             onClick={() => setMobileOpen(true)}
@@ -204,7 +221,20 @@ export default function AppShell({ children }) {
 
       {/* Main Content */}
       <main className="md:pl-64 pb-20 md:pb-8">
-        <div className="hidden md:flex items-center justify-end px-6 pt-4">
+        <div className="hidden md:flex items-center justify-end gap-2.5 px-6 pt-4">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            className="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white p-2 text-slate-600 hover:bg-slate-50 transition-colors cursor-pointer"
+            title={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
+            aria-label="Toggle theme"
+          >
+            {theme === "dark" ? (
+              <Sun className="h-4 w-4 text-amber-400" />
+            ) : (
+              <Moon className="h-4 w-4" />
+            )}
+          </button>
           <FollowUpNotifier />
         </div>
         <div className="w-full px-4 py-4 sm:px-6">

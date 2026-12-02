@@ -1,4 +1,5 @@
 import "./globals.css";
+import { ThemeProvider } from "@/context/ThemeContext";
 
 export const metadata = {
   title: "UniversalCRM — Lead Management Platform",
@@ -13,7 +14,7 @@ export default function RootLayout({ children }) {
         suppressHydrationWarning
         className="min-h-screen bg-slate-50 text-slate-900 antialiased"
       >
-        {children}
+        <ThemeProvider>{children}</ThemeProvider>
       </body>
     </html>
   );
