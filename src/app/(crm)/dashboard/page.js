@@ -13,15 +13,47 @@ import {
 } from "lucide-react";
 import { useCrm } from "@/context/CrmContext";
 
+function AnimatedNumber({ value = 0, suffix = "", duration = 650 }) {
+  const [display, setDisplay] = useState(0);
+
+  useEffect(() => {
+    const target = Number(value) || 0;
+    const startTime = performance.now();
+    let frameId;
+
+    const tick = (now) => {
+      const elapsed = now - startTime;
+      const progress = Math.min(elapsed / duration, 1);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setDisplay(Math.round(target * eased));
+      if (progress < 1) {
+        frameId = requestAnimationFrame(tick);
+      }
+    };
+
+    frameId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frameId);
+  }, [value, duration]);
+
+  return (
+    <span>
+      {display}
+      {suffix}
+    </span>
+  );
+}
+
 function FlowAreaChart({ items, getLabel, getCount, getColor }) {
+  const [hoveredIdx, setHoveredIdx] = useState(null);
   const width = 620;
   const height = 220;
   const padX = 36;
-  const padTop = 28;
+  const padTop = 32;
   const padBottom = 38;
   const plotW = width - padX * 2;
   const plotH = height - padTop - padBottom;
 
+  const totalCount = items.reduce((sum, i) => sum + getCount(i), 0);
   const maxVal = Math.max(1, ...items.map((i) => getCount(i)));
   const stepX = items.length > 1 ? plotW / (items.length - 1) : 0;
 
@@ -29,7 +61,15 @@ function FlowAreaChart({ items, getLabel, getCount, getColor }) {
     const count = getCount(item);
     const x = items.length === 1 ? width / 2 : padX + idx * stepX;
     const y = padTop + plotH - (count / maxVal) * plotH;
-    return { x, y, count, label: getLabel(item), color: getColor(item, idx) };
+    const pct = totalCount > 0 ? Math.round((count / totalCount) * 100) : 0;
+    return {
+      x,
+      y,
+      count,
+      pct,
+      label: getLabel(item),
+      color: getColor(item, idx),
+    };
   });
 
   // Build smooth cubic bezier path
@@ -103,34 +143,56 @@ function FlowAreaChart({ items, getLabel, getCount, getColor }) {
           />
         )}
 
-        {points.map((p, idx) => (
-          <g key={idx}>
-            <circle
-              cx={p.x}
-              cy={p.y}
-              r="5.5"
-              fill={p.color}
-              stroke="#ffffff"
-              strokeWidth="2"
-            />
-            <text
-              x={p.x}
-              y={p.y - 11}
-              textAnchor="middle"
-              className="fill-slate-800 dark:fill-slate-100 text-[11px] font-bold"
+        {points.map((p, idx) => {
+          const isHovered = hoveredIdx === idx;
+          return (
+            <g
+              key={idx}
+              className="cursor-pointer"
+              onMouseEnter={() => setHoveredIdx(idx)}
+              onMouseLeave={() => setHoveredIdx(null)}
             >
-              {p.count}
-            </text>
-            <text
-              x={p.x}
-              y={height - 10}
-              textAnchor="middle"
-              className="fill-slate-500 dark:fill-slate-400 text-[10px] font-medium"
-            >
-              {p.label.length > 11 ? `${p.label.slice(0, 10)}…` : p.label}
-            </text>
-          </g>
-        ))}
+              {isHovered && (
+                <circle
+                  cx={p.x}
+                  cy={p.y}
+                  r="11"
+                  fill={p.color}
+                  fillOpacity="0.2"
+                />
+              )}
+              <circle
+                cx={p.x}
+                cy={p.y}
+                r={isHovered ? "7" : "5.5"}
+                fill={p.color}
+                stroke="#ffffff"
+                strokeWidth="2"
+                className="transition-all duration-200"
+              />
+              <text
+                x={p.x}
+                y={p.y - (isHovered ? 15 : 11)}
+                textAnchor="middle"
+                className={`transition-all duration-200 font-bold ${
+                  isHovered
+                    ? "fill-indigo-600 text-[13px]"
+                    : "fill-slate-800 dark:fill-slate-100 text-[11px]"
+                }`}
+              >
+                {isHovered ? `${p.count} (${p.pct}%)` : p.count}
+              </text>
+              <text
+                x={p.x}
+                y={height - 10}
+                textAnchor="middle"
+                className="fill-slate-500 dark:fill-slate-400 text-[10px] font-medium"
+              >
+                {p.label.length > 11 ? `${p.label.slice(0, 10)}…` : p.label}
+              </text>
+            </g>
+          );
+        })}
       </svg>
     </div>
   );
@@ -229,7 +291,7 @@ export default function DashboardPage() {
             </div>
           </div>
           <p className="mt-3 text-3xl font-bold text-slate-900">
-            {kpis.totalLeads}
+            <AnimatedNumber value={kpis.totalLeads} />
           </p>
           <p className="mt-1 text-xs text-slate-500">
             {kpis.wonCount} deals won
@@ -246,7 +308,7 @@ export default function DashboardPage() {
             </div>
           </div>
           <p className="mt-3 text-3xl font-bold text-slate-900">
-            {kpis.activeCount}
+            <AnimatedNumber value={kpis.activeCount} />
           </p>
           <p className="mt-1 text-xs text-slate-500">
             Currently in pipeline
@@ -263,7 +325,7 @@ export default function DashboardPage() {
             </div>
           </div>
           <p className="mt-3 text-3xl font-bold text-slate-900">
-            {kpis.conversionRate}%
+            <AnimatedNumber value={kpis.conversionRate} suffix="%" />
           </p>
           <p className="mt-1 text-xs text-slate-500">
             Leads moved to Won
@@ -272,7 +334,7 @@ export default function DashboardPage() {
 
         <Link
           href="/leads?dueOnly=true"
-          className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs hover:border-amber-300 transition-colors"
+          className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs hover:border-amber-300 transition-colors cursor-pointer"
         >
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
@@ -283,7 +345,7 @@ export default function DashboardPage() {
             </div>
           </div>
           <p className="mt-3 text-3xl font-bold text-slate-900">
-            {kpis.dueFollowUps}
+            <AnimatedNumber value={kpis.dueFollowUps} />
           </p>
           <p className="mt-1 text-xs font-medium text-amber-600">
             Click to view due today / overdue →
@@ -346,14 +408,14 @@ export default function DashboardPage() {
                   return (
                     <div
                       key={item.id}
-                      className="flex flex-1 flex-col items-center h-full justify-end gap-1.5 min-w-0"
+                      className="group relative flex flex-1 flex-col items-center h-full justify-end gap-1.5 min-w-0 cursor-pointer"
                     >
-                      <span className="text-xs font-bold text-slate-900">
-                        {item.count}
+                      <span className="text-xs font-bold text-slate-900 transition-transform duration-200 group-hover:scale-125 group-hover:text-indigo-600">
+                        <AnimatedNumber value={item.count} />
                       </span>
-                      <div className="w-full max-w-[44px] flex-1 flex items-end justify-center bg-slate-100 rounded-t-xl overflow-hidden">
+                      <div className="w-full max-w-[44px] flex-1 flex items-end justify-center bg-slate-100 rounded-t-xl overflow-hidden transition-all duration-200 group-hover:shadow-md group-hover:ring-2 group-hover:ring-indigo-400/40">
                         <div
-                          className="w-full rounded-t-xl transition-all duration-500"
+                          className="w-full rounded-t-xl transition-all duration-500 group-hover:brightness-110"
                           style={{
                             height: `${item.count > 0 ? Math.max(pct, 10) : 0}%`,
                             backgroundColor: item.color,
@@ -362,10 +424,10 @@ export default function DashboardPage() {
                       </div>
                       <div className="flex items-center gap-1 max-w-full">
                         <span
-                          className="h-2 w-2 shrink-0 rounded-full"
+                          className="h-2 w-2 shrink-0 rounded-full transition-transform duration-200 group-hover:scale-125"
                           style={{ backgroundColor: item.color }}
                         />
-                        <span className="truncate text-[11px] font-medium text-slate-600">
+                        <span className="truncate text-[11px] font-medium text-slate-600 group-hover:text-slate-900">
                           {item.label}
                         </span>
                       </div>
@@ -397,18 +459,21 @@ export default function DashboardPage() {
                     const pct = Math.round((item.count / maxSourceCount) * 100);
                     const color = SOURCE_COLORS[idx % SOURCE_COLORS.length];
                     return (
-                      <div key={item.source} className="space-y-1.5">
+                      <div
+                        key={item.source}
+                        className="group space-y-1.5 cursor-pointer rounded-xl p-1.5 -mx-1.5 hover:bg-slate-50 transition-colors"
+                      >
                         <div className="flex items-center justify-between text-xs">
-                          <span className="font-semibold text-slate-700">
+                          <span className="font-semibold text-slate-700 group-hover:text-slate-900">
                             {item.source}
                           </span>
-                          <span className="font-bold text-slate-900">
-                            {item.count}
+                          <span className="font-bold text-slate-900 transition-transform duration-200 group-hover:scale-125 group-hover:text-indigo-600">
+                            <AnimatedNumber value={item.count} />
                           </span>
                         </div>
                         <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
                           <div
-                            className="h-full rounded-full transition-all duration-500"
+                            className="h-full rounded-full transition-all duration-500 group-hover:brightness-110"
                             style={{
                               width: `${pct}%`,
                               backgroundColor: color,
