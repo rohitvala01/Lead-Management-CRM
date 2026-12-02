@@ -12,7 +12,6 @@ import {
   LogOut,
   Menu,
   X,
-  ExternalLink,
   Sparkles,
 } from "lucide-react";
 import { useCrm } from "@/context/CrmContext";
@@ -99,17 +98,6 @@ export default function AppShell({ children }) {
               </Link>
             );
           })}
-
-          <div className="pt-3 mt-3 border-t border-slate-100">
-            <Link
-              href="/capture"
-              target="_blank"
-              className="flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors"
-            >
-              <span>Public Lead Form</span>
-              <ExternalLink className="h-3.5 w-3.5 text-slate-400" />
-            </Link>
-          </div>
         </nav>
       </div>
 
