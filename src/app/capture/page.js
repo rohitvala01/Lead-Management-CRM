@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Sparkles, CheckCircle2, Send } from "lucide-react";
+import { CheckCircle2, Send } from "lucide-react";
 import LuxurySelect from "@/components/LuxurySelect";
+import CrmLogo from "@/components/CrmLogo";
 
 export default function PublicCapturePage() {
   const [config, setConfig] = useState(null);
@@ -56,9 +57,7 @@ export default function PublicCapturePage() {
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-indigo-50/40 to-slate-100 px-4 py-12">
       <div className="mx-auto max-w-lg">
         <div className="text-center mb-8">
-          <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-indigo-600 text-white shadow-md">
-            <Sparkles className="h-5 w-5" />
-          </div>
+          <CrmLogo className="mx-auto mb-3 h-11 w-11 rounded-2xl shadow-md" />
           <h1 className="text-2xl font-bold text-slate-900">
             {config?.businessName || "UniversalCRM"} — Contact Us
           </h1>

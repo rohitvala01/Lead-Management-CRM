@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Sparkles, Lock, Mail, User, Building2, Briefcase, ArrowRight } from "lucide-react";
+import { Lock, Mail, User, Building2, Briefcase, ArrowRight } from "lucide-react";
+import CrmLogo from "@/components/CrmLogo";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -76,9 +77,7 @@ export default function LoginPage() {
     <div className="flex min-h-screen flex-col justify-center bg-gradient-to-br from-slate-50 via-indigo-50/40 to-slate-100 px-4 py-12 sm:px-6 lg:px-8">
       <div className="mx-auto w-full max-w-md">
         <div className="flex flex-col items-center text-center mb-8">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-600 text-white shadow-lg shadow-indigo-600/20 mb-4">
-            <Sparkles className="h-6 w-6" />
-          </div>
+          <CrmLogo className="h-12 w-12 rounded-2xl shadow-lg shadow-indigo-600/20 mb-4" />
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">
             {setupRequired
               ? "Initialize Your Universal CRM"

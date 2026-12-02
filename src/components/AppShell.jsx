@@ -12,10 +12,10 @@ import {
   LogOut,
   Menu,
   X,
-  Sparkles,
 } from "lucide-react";
 import { useCrm } from "@/context/CrmContext";
 import FollowUpNotifier from "@/components/FollowUpNotifier";
+import CrmLogo from "@/components/CrmLogo";
 
 const ROLE_BADGE_STYLES = {
   admin: "bg-indigo-50 text-indigo-700 border-indigo-200",
@@ -61,9 +61,7 @@ export default function AppShell({ children }) {
     <div className="flex h-full flex-col justify-between bg-white border-r border-slate-200">
       <div>
         <div className="flex items-center gap-3 px-5 py-5 border-b border-slate-100">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-sm">
-            <Sparkles className="h-5 w-5" />
-          </div>
+          <CrmLogo className="h-10 w-10 shadow-sm rounded-xl" />
           <div className="min-w-0">
             <h1 className="truncate text-base font-bold text-slate-900">
               {settings?.businessName || "UniversalCRM"}
@@ -152,9 +150,7 @@ export default function AppShell({ children }) {
       {/* Mobile Header */}
       <header className="sticky top-0 z-20 flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3 md:hidden">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-white">
-            <Sparkles className="h-4 w-4" />
-          </div>
+          <CrmLogo className="h-8 w-8 rounded-lg" />
           <span className="text-sm font-bold text-slate-900">
             {settings?.businessName || "UniversalCRM"}
           </span>
