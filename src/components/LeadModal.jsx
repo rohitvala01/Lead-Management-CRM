@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { X } from "lucide-react";
 import { useCrm } from "@/context/CrmContext";
+import LuxurySelect from "@/components/LuxurySelect";
 
 function toLocalDateTimeInput(val) {
   if (!val) return "";
@@ -198,52 +199,42 @@ export default function LeadModal({ open, onClose, onSaved, initialLead = null }
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Status
               </label>
-              <select
+              <LuxurySelect
                 value={form.status}
-                onChange={(e) => setForm({ ...form, status: e.target.value })}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
-              >
-                {(settings?.statuses || []).map((st) => (
-                  <option key={st.id} value={st.id}>
-                    {st.label}
-                  </option>
-                ))}
-              </select>
+                onChange={(val) => setForm({ ...form, status: val })}
+                options={(settings?.statuses || []).map((st) => ({
+                  value: st.id,
+                  label: st.label,
+                  color: st.color,
+                }))}
+              />
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Source
               </label>
-              <select
+              <LuxurySelect
                 value={form.source}
-                onChange={(e) => setForm({ ...form, source: e.target.value })}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
-              >
-                {(settings?.sources || ["Website", "Referral", "Other"]).map(
-                  (src) => (
-                    <option key={src} value={src}>
-                      {src}
-                    </option>
-                  )
-                )}
-              </select>
+                onChange={(val) => setForm({ ...form, source: val })}
+                options={settings?.sources || ["Website", "Referral", "Other"]}
+              />
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Priority
               </label>
-              <select
+              <LuxurySelect
                 value={form.priority}
-                onChange={(e) => setForm({ ...form, priority: e.target.value })}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
-              >
-                <option value="low">Low</option>
-                <option value="medium">Medium</option>
-                <option value="high">High</option>
-                <option value="urgent">Urgent</option>
-              </select>
+                onChange={(val) => setForm({ ...form, priority: val })}
+                options={[
+                  { value: "low", label: "Low", color: "#10b981" },
+                  { value: "medium", label: "Medium", color: "#f59e0b" },
+                  { value: "high", label: "High", color: "#f43f5e" },
+                  { value: "urgent", label: "Urgent", color: "#dc2626" },
+                ]}
+              />
             </div>
 
             {canAssign && (
@@ -251,22 +242,19 @@ export default function LeadModal({ open, onClose, onSaved, initialLead = null }
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Assign To (Team / Role)
                 </label>
-                <select
+                <LuxurySelect
                   value={form.assignedTo}
-                  onChange={(e) =>
-                    setForm({ ...form, assignedTo: e.target.value })
-                  }
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
-                >
-                  <option value="">Unassigned (or Round-Robin)</option>
-                  {users
-                    .filter((u) => u.role !== "admin")
-                    .map((u) => (
-                      <option key={u.id} value={u.id}>
-                        {u.name} ({u.role})
-                      </option>
-                    ))}
-                </select>
+                  onChange={(val) => setForm({ ...form, assignedTo: val })}
+                  options={[
+                    { value: "", label: "Unassigned (or Round-Robin)" },
+                    ...users
+                      .filter((u) => u.role !== "admin")
+                      .map((u) => ({
+                        value: u.id,
+                        label: `${u.name} (${u.role})`,
+                      })),
+                  ]}
+                />
               </div>
             )}
 
@@ -297,27 +285,26 @@ export default function LeadModal({ open, onClose, onSaved, initialLead = null }
                       {cf.label} {cf.required ? "*" : ""}
                     </label>
                     {cf.type === "select" ? (
-                      <select
-                        required={cf.required}
+                      <LuxurySelect
                         value={form.customFields?.[cf.key] || ""}
-                        onChange={(e) =>
+                        onChange={(val) =>
                           setForm({
                             ...form,
                             customFields: {
                               ...form.customFields,
-                              [cf.key]: e.target.value,
+                              [cf.key]: val,
                             },
                           })
                         }
-                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
-                      >
-                        <option value="">Select...</option>
-                        {(cf.options || []).map((opt) => (
-                          <option key={opt} value={opt}>
-                            {opt}
-                          </option>
-                        ))}
-                      </select>
+                        placeholder="Select..."
+                        options={[
+                          { value: "", label: "Select..." },
+                          ...(cf.options || []).map((opt) => ({
+                            value: opt,
+                            label: opt,
+                          })),
+                        ]}
+                      />
                     ) : (
                       <input
                         type={cf.type === "number" ? "number" : cf.type === "date" ? "date" : "text"}

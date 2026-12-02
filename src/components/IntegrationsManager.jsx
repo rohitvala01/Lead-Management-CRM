@@ -13,6 +13,7 @@ import {
   Terminal,
 } from "lucide-react";
 import { useCrm } from "@/context/CrmContext";
+import LuxurySelect from "@/components/LuxurySelect";
 
 export default function IntegrationsManager() {
   const { settings, users } = useCrm();
@@ -141,48 +142,38 @@ export default function IntegrationsManager() {
           className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
         />
 
-        <select
+        <LuxurySelect
           value={newInt.source}
-          onChange={(e) => setNewInt({ ...newInt, source: e.target.value })}
-          className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm cursor-pointer"
-        >
-          {(settings?.sources || ["Website", "Other"]).map((src) => (
-            <option key={src} value={src}>
-              Source: {src}
-            </option>
-          ))}
-        </select>
+          onChange={(val) => setNewInt({ ...newInt, source: val })}
+          options={(settings?.sources || ["Website", "Other"]).map((src) => ({
+            value: src,
+            label: `Source: ${src}`,
+          }))}
+        />
 
-        <select
+        <LuxurySelect
           value={newInt.defaultStatus}
-          onChange={(e) =>
-            setNewInt({ ...newInt, defaultStatus: e.target.value })
-          }
-          className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm cursor-pointer"
-        >
-          {(settings?.statuses || []).map((st) => (
-            <option key={st.id} value={st.id}>
-              Status: {st.label}
-            </option>
-          ))}
-        </select>
+          onChange={(val) => setNewInt({ ...newInt, defaultStatus: val })}
+          options={(settings?.statuses || []).map((st) => ({
+            value: st.id,
+            label: `Status: ${st.label}`,
+            color: st.color,
+          }))}
+        />
 
-        <select
+        <LuxurySelect
           value={newInt.assignedTo}
-          onChange={(e) =>
-            setNewInt({ ...newInt, assignedTo: e.target.value })
-          }
-          className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm cursor-pointer"
-        >
-          <option value="">Assign: Auto / Round-Robin</option>
-          {users
-            .filter((u) => u.role !== "admin")
-            .map((u) => (
-              <option key={u.id} value={u.id}>
-                Assign: {u.name}
-              </option>
-            ))}
-        </select>
+          onChange={(val) => setNewInt({ ...newInt, assignedTo: val })}
+          options={[
+            { value: "", label: "Assign: Auto / Round-Robin" },
+            ...users
+              .filter((u) => u.role !== "admin")
+              .map((u) => ({
+                value: u.id,
+                label: `Assign: ${u.name}`,
+              })),
+          ]}
+        />
 
         <button
           type="submit"

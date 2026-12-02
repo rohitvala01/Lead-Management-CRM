@@ -15,6 +15,7 @@ import {
   Copy,
   Check,
 } from "lucide-react";
+import LuxurySelect from "@/components/LuxurySelect";
 
 export default function TeamDrawer({
   open,
@@ -269,36 +270,31 @@ export default function TeamDrawer({
                     <label className="block text-xs font-semibold text-slate-700 mb-1">
                       Role
                     </label>
-                    <select
+                    <LuxurySelect
                       value={form.role}
-                      onChange={(e) =>
-                        setForm({ ...form, role: e.target.value })
-                      }
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
-                    >
-                      <option value="admin">Admin</option>
-                      <option value="manager">Manager</option>
-                      <option value="agent">Agent</option>
-                      <option value="viewer">Viewer</option>
-                    </select>
+                      onChange={(val) => setForm({ ...form, role: val })}
+                      options={[
+                        { value: "admin", label: "Admin" },
+                        { value: "manager", label: "Manager" },
+                        { value: "agent", label: "Agent" },
+                        { value: "viewer", label: "Viewer" },
+                      ]}
+                    />
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1">
                       Account Status
                     </label>
-                    <select
+                    <LuxurySelect
                       value={form.isActive ? "active" : "inactive"}
-                      onChange={(e) =>
-                        setForm({
-                          ...form,
-                          isActive: e.target.value === "active",
-                        })
+                      onChange={(val) =>
+                        setForm({ ...form, isActive: val === "active" })
                       }
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
-                    >
-                      <option value="active">Active</option>
-                      <option value="inactive">Inactive</option>
-                    </select>
+                      options={[
+                        { value: "active", label: "Active", color: "#10b981" },
+                        { value: "inactive", label: "Inactive", color: "#94a3b8" },
+                      ]}
+                    />
                   </div>
                 </div>
               )}

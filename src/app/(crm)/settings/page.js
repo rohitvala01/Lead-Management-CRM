@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useCrm } from "@/context/CrmContext";
 import IntegrationsManager from "@/components/IntegrationsManager";
+import LuxurySelect from "@/components/LuxurySelect";
 
 const INDUSTRIES = [
   "IT & Software",
@@ -207,19 +208,13 @@ export default function SettingsPage() {
               <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                 Industry
               </label>
-              <select
+              <LuxurySelect
                 value={
                   INDUSTRIES.includes(form.industry) ? form.industry : "Other"
                 }
-                onChange={(e) => setForm({ ...form, industry: e.target.value })}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm focus:border-indigo-500 focus:outline-none cursor-pointer"
-              >
-                {INDUSTRIES.map((ind) => (
-                  <option key={ind} value={ind}>
-                    {ind}
-                  </option>
-                ))}
-              </select>
+                onChange={(val) => setForm({ ...form, industry: val })}
+                options={INDUSTRIES}
+              />
             </div>
           </div>
 
@@ -379,19 +374,21 @@ export default function SettingsPage() {
                   className="flex-1 min-w-[130px] rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium focus:border-indigo-500 focus:outline-none"
                 />
 
-                <select
+                <LuxurySelect
+                  size="sm"
+                  className="w-40"
                   value={st.category}
-                  onChange={(e) => {
+                  onChange={(val) => {
                     const next = [...form.statuses];
-                    next[idx] = { ...st, category: e.target.value };
+                    next[idx] = { ...st, category: val };
                     setForm({ ...form, statuses: next });
                   }}
-                  className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 cursor-pointer"
-                >
-                  <option value="open">Open Stage</option>
-                  <option value="won">Won (Converted)</option>
-                  <option value="lost">Lost (Closed)</option>
-                </select>
+                  options={[
+                    { value: "open", label: "Open Stage", color: "#6366f1" },
+                    { value: "won", label: "Won (Converted)", color: "#10b981" },
+                    { value: "lost", label: "Lost (Closed)", color: "#ef4444" },
+                  ]}
+                />
 
                 <div className="flex items-center gap-1">
                   <button
@@ -483,20 +480,22 @@ export default function SettingsPage() {
                       className="flex-1 min-w-[150px] rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium focus:border-indigo-500 focus:outline-none"
                     />
 
-                    <select
+                    <LuxurySelect
+                      size="sm"
+                      className="w-32"
                       value={cf.type}
-                      onChange={(e) => {
+                      onChange={(val) => {
                         const next = [...form.customFields];
-                        next[idx] = { ...cf, type: e.target.value };
+                        next[idx] = { ...cf, type: val };
                         setForm({ ...form, customFields: next });
                       }}
-                      className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 cursor-pointer"
-                    >
-                      <option value="text">Text</option>
-                      <option value="number">Number</option>
-                      <option value="select">Dropdown</option>
-                      <option value="date">Date</option>
-                    </select>
+                      options={[
+                        { value: "text", label: "Text" },
+                        { value: "number", label: "Number" },
+                        { value: "select", label: "Dropdown" },
+                        { value: "date", label: "Date" },
+                      ]}
+                    />
 
                     <label className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 cursor-pointer">
                       <input

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Sparkles, CheckCircle2, Send } from "lucide-react";
+import LuxurySelect from "@/components/LuxurySelect";
 
 export default function PublicCapturePage() {
   const [config, setConfig] = useState(null);
@@ -168,27 +169,26 @@ export default function PublicCapturePage() {
                     {cf.label} {cf.required ? "*" : ""}
                   </label>
                   {cf.type === "select" ? (
-                    <select
-                      required={cf.required}
+                    <LuxurySelect
                       value={form.customFields?.[cf.key] || ""}
-                      onChange={(e) =>
+                      onChange={(val) =>
                         setForm({
                           ...form,
                           customFields: {
                             ...form.customFields,
-                            [cf.key]: e.target.value,
+                            [cf.key]: val,
                           },
                         })
                       }
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
-                    >
-                      <option value="">Select...</option>
-                      {(cf.options || []).map((opt) => (
-                        <option key={opt} value={opt}>
-                          {opt}
-                        </option>
-                      ))}
-                    </select>
+                      placeholder="Select..."
+                      options={[
+                        { value: "", label: "Select..." },
+                        ...(cf.options || []).map((opt) => ({
+                          value: opt,
+                          label: opt,
+                        })),
+                      ]}
+                    />
                   ) : (
                     <input
                       type={cf.type}

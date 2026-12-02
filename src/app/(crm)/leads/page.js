@@ -18,6 +18,7 @@ import {
 import { useCrm } from "@/context/CrmContext";
 import LeadModal from "@/components/LeadModal";
 import LeadDrawer from "@/components/LeadDrawer";
+import LuxurySelect from "@/components/LuxurySelect";
 
 const PRIORITY_STYLES = {
   low: "bg-emerald-50 text-emerald-700 border-emerald-200",
@@ -353,50 +354,47 @@ function LeadsContent() {
           />
         </div>
 
-        <select
+        <LuxurySelect
           value={filters.status}
-          onChange={(e) => setFilters({ ...filters, status: e.target.value })}
-          className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
-        >
-          <option value="all">All Statuses</option>
-          {(settings?.statuses || []).map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.label}
-            </option>
-          ))}
-        </select>
+          onChange={(val) => setFilters({ ...filters, status: val })}
+          options={[
+            { value: "all", label: "All Statuses" },
+            ...(settings?.statuses || []).map((s) => ({
+              value: s.id,
+              label: s.label,
+              color: s.color,
+            })),
+          ]}
+        />
 
         {canAssign && (
-          <select
+          <LuxurySelect
             value={filters.assignedTo}
-            onChange={(e) =>
-              setFilters({ ...filters, assignedTo: e.target.value })
-            }
-            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
-          >
-            <option value="">All Assignees</option>
-            <option value="unassigned">Unassigned</option>
-            {users
-              .filter((u) => u.role !== "admin")
-              .map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.name} ({u.role})
-                </option>
-              ))}
-          </select>
+            onChange={(val) => setFilters({ ...filters, assignedTo: val })}
+            options={[
+              { value: "", label: "All Assignees" },
+              { value: "unassigned", label: "Unassigned" },
+              ...users
+                .filter((u) => u.role !== "admin")
+                .map((u) => ({
+                  value: u.id,
+                  label: `${u.name} (${u.role})`,
+                })),
+            ]}
+          />
         )}
 
-        <select
+        <LuxurySelect
           value={filters.priority}
-          onChange={(e) => setFilters({ ...filters, priority: e.target.value })}
-          className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
-        >
-          <option value="all">All Priorities</option>
-          <option value="low">Low</option>
-          <option value="medium">Medium</option>
-          <option value="high">High</option>
-          <option value="urgent">Urgent</option>
-        </select>
+          onChange={(val) => setFilters({ ...filters, priority: val })}
+          options={[
+            { value: "all", label: "All Priorities" },
+            { value: "low", label: "Low", color: "#10b981" },
+            { value: "medium", label: "Medium", color: "#f59e0b" },
+            { value: "high", label: "High", color: "#f43f5e" },
+            { value: "urgent", label: "Urgent", color: "#dc2626" },
+          ]}
+        />
 
         <button
           onClick={() => setFilters({ ...filters, dueOnly: !filters.dueOnly })}
@@ -547,29 +545,23 @@ function LeadsContent() {
                       </td>
                       <td className="px-3.5 py-3 whitespace-nowrap">
                         {canEdit ? (
-                          <select
+                          <LuxurySelect
+                            size="sm"
+                            variant="pill"
                             value={lead.status}
-                            onChange={(e) =>
-                              handleQuickUpdate(lead.id, {
-                                status: e.target.value,
-                              })
+                            onChange={(val) =>
+                              handleQuickUpdate(lead.id, { status: val })
                             }
-                            style={{
+                            pillStyle={{
                               backgroundColor: `${st?.color || "#6366f1"}18`,
                               color: st?.color || "#4f46e5",
                             }}
-                            className="rounded-md px-2.5 py-1 text-xs font-semibold border border-transparent focus:border-slate-300 focus:outline-none cursor-pointer"
-                          >
-                            {(settings?.statuses || []).map((s) => (
-                              <option
-                                key={s.id}
-                                value={s.id}
-                                className="bg-white text-slate-900"
-                              >
-                                {s.label}
-                              </option>
-                            ))}
-                          </select>
+                            options={(settings?.statuses || []).map((s) => ({
+                              value: s.id,
+                              label: s.label,
+                              color: s.color,
+                            }))}
+                          />
                         ) : (
                           <span
                             style={{
@@ -587,31 +579,24 @@ function LeadsContent() {
                       </td>
                       <td className="px-3.5 py-3 whitespace-nowrap">
                         {canEdit ? (
-                          <select
+                          <LuxurySelect
+                            size="sm"
+                            variant="pill"
                             value={lead.priority}
-                            onChange={(e) =>
-                              handleQuickUpdate(lead.id, {
-                                priority: e.target.value,
-                              })
+                            onChange={(val) =>
+                              handleQuickUpdate(lead.id, { priority: val })
                             }
-                            className={`rounded-md border px-2 py-1 text-xs font-semibold capitalize focus:outline-none cursor-pointer ${
+                            pillClassName={
                               PRIORITY_STYLES[lead.priority] ||
                               PRIORITY_STYLES.medium
-                            }`}
-                          >
-                            <option value="low" className="bg-white text-slate-900">
-                              Low
-                            </option>
-                            <option value="medium" className="bg-white text-slate-900">
-                              Medium
-                            </option>
-                            <option value="high" className="bg-white text-slate-900">
-                              High
-                            </option>
-                            <option value="urgent" className="bg-white text-slate-900">
-                              Urgent
-                            </option>
-                          </select>
+                            }
+                            options={[
+                              { value: "low", label: "Low", color: "#10b981" },
+                              { value: "medium", label: "Medium", color: "#f59e0b" },
+                              { value: "high", label: "High", color: "#f43f5e" },
+                              { value: "urgent", label: "Urgent", color: "#dc2626" },
+                            ]}
+                          />
                         ) : (
                           <span
                             className={`inline-block rounded-md border px-2.5 py-0.5 text-xs font-semibold capitalize ${
@@ -625,24 +610,24 @@ function LeadsContent() {
                       </td>
                       <td className="px-3.5 py-3 whitespace-nowrap">
                         {canAssign ? (
-                          <select
+                          <LuxurySelect
+                            size="sm"
                             value={lead.assignedTo?.id || ""}
-                            onChange={(e) =>
+                            onChange={(val) =>
                               handleQuickUpdate(lead.id, {
-                                assignedTo: e.target.value || null,
+                                assignedTo: val || null,
                               })
                             }
-                            className="rounded-md border border-transparent bg-transparent px-1.5 py-1 text-xs font-medium text-slate-700 hover:border-slate-200 focus:border-indigo-400 focus:bg-white focus:outline-none cursor-pointer"
-                          >
-                            <option value="">Unassigned</option>
-                            {users
-                              .filter((u) => u.role !== "admin")
-                              .map((u) => (
-                                <option key={u.id} value={u.id}>
-                                  {u.name}
-                                </option>
-                              ))}
-                          </select>
+                            options={[
+                              { value: "", label: "Unassigned" },
+                              ...users
+                                .filter((u) => u.role !== "admin")
+                                .map((u) => ({
+                                  value: u.id,
+                                  label: u.name,
+                                })),
+                            ]}
+                          />
                         ) : (
                           <span className="text-xs text-slate-600">
                             {lead.assignedTo?.name || "Unassigned"}

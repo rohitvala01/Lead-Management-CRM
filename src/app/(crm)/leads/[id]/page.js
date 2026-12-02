@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { useCrm } from "@/context/CrmContext";
 import LeadModal from "@/components/LeadModal";
+import LuxurySelect from "@/components/LuxurySelect";
 
 const ACTIVITY_ICONS = {
   note: MessageSquare,
@@ -159,41 +160,36 @@ export default function LeadDetailPage({ params }) {
               <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
                 Pipeline Status
               </label>
-              <select
+              <LuxurySelect
                 disabled={!canEdit}
                 value={lead.status}
-                onChange={(e) => handlePatch({ status: e.target.value })}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800"
-              >
-                {(settings?.statuses || []).map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.label}
-                  </option>
-                ))}
-              </select>
+                onChange={(val) => handlePatch({ status: val })}
+                options={(settings?.statuses || []).map((s) => ({
+                  value: s.id,
+                  label: s.label,
+                  color: s.color,
+                }))}
+              />
             </div>
 
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
                 Assigned To
               </label>
-              <select
+              <LuxurySelect
                 disabled={!canAssign}
                 value={lead.assignedTo?.id || ""}
-                onChange={(e) =>
-                  handlePatch({ assignedTo: e.target.value || null })
-                }
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 disabled:bg-slate-50"
-              >
-                <option value="">Unassigned</option>
-                {users
-                  .filter((u) => u.role !== "admin")
-                  .map((u) => (
-                    <option key={u.id} value={u.id}>
-                      {u.name} ({u.role})
-                    </option>
-                  ))}
-              </select>
+                onChange={(val) => handlePatch({ assignedTo: val || null })}
+                options={[
+                  { value: "", label: "Unassigned" },
+                  ...users
+                    .filter((u) => u.role !== "admin")
+                    .map((u) => ({
+                      value: u.id,
+                      label: `${u.name} (${u.role})`,
+                    })),
+                ]}
+              />
             </div>
 
             <div className="border-t border-slate-100 pt-4 space-y-3 text-sm">

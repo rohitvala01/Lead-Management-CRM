@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback } from "react";
 import { UserPlus, X, Shield, Trash2, Eye, Pencil } from "lucide-react";
 import { useCrm } from "@/context/CrmContext";
 import TeamDrawer from "@/components/TeamDrawer";
+import LuxurySelect from "@/components/LuxurySelect";
 
 export default function TeamPage() {
   const { user, refreshAll } = useCrm();
@@ -155,18 +156,18 @@ export default function TeamPage() {
                     </td>
                     <td className="px-4 py-3.5">
                       {isAdmin && m.id !== user.id ? (
-                        <select
+                        <LuxurySelect
+                          size="sm"
                           value={m.role}
-                          onChange={(e) =>
-                            handleUpdate(m.id, { role: e.target.value })
-                          }
-                          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold capitalize"
-                        >
-                          <option value="admin">Admin</option>
-                          <option value="manager">Manager</option>
-                          <option value="agent">Agent</option>
-                          <option value="viewer">Viewer</option>
-                        </select>
+                          onChange={(val) => handleUpdate(m.id, { role: val })}
+                          className="w-32"
+                          options={[
+                            { value: "admin", label: "Admin" },
+                            { value: "manager", label: "Manager" },
+                            { value: "agent", label: "Agent" },
+                            { value: "viewer", label: "Viewer" },
+                          ]}
+                        />
                       ) : (
                         <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold capitalize text-slate-700">
                           <Shield className="h-3 w-3 text-indigo-600" />
@@ -297,16 +298,20 @@ export default function TeamPage() {
                 className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
               />
               <div className="grid grid-cols-2 gap-3">
-                <select
+                <LuxurySelect
                   value={form.role}
-                  onChange={(e) => setForm({ ...form, role: e.target.value })}
-                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
-                >
-                  {isAdmin && <option value="admin">Admin</option>}
-                  {isAdmin && <option value="manager">Manager</option>}
-                  <option value="agent">Agent</option>
-                  <option value="viewer">Viewer</option>
-                </select>
+                  onChange={(val) => setForm({ ...form, role: val })}
+                  options={[
+                    ...(isAdmin
+                      ? [
+                          { value: "admin", label: "Admin" },
+                          { value: "manager", label: "Manager" },
+                        ]
+                      : []),
+                    { value: "agent", label: "Agent" },
+                    { value: "viewer", label: "Viewer" },
+                  ]}
+                />
                 <input
                   type="text"
                   placeholder="Department (Sales)"

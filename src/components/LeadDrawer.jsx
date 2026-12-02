@@ -17,6 +17,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { useCrm } from "@/context/CrmContext";
+import LuxurySelect from "@/components/LuxurySelect";
 
 const ACTIVITY_ICONS = {
   note: MessageSquare,
@@ -332,54 +333,40 @@ export default function LeadDrawer({
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
                     Status
                   </label>
-                  <select
+                  <LuxurySelect
                     value={form.status}
-                    onChange={(e) =>
-                      setForm({ ...form, status: e.target.value })
-                    }
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
-                  >
-                    {(settings?.statuses || []).map((st) => (
-                      <option key={st.id} value={st.id}>
-                        {st.label}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(val) => setForm({ ...form, status: val })}
+                    options={(settings?.statuses || []).map((st) => ({
+                      value: st.id,
+                      label: st.label,
+                      color: st.color,
+                    }))}
+                  />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
                     Source
                   </label>
-                  <select
+                  <LuxurySelect
                     value={form.source}
-                    onChange={(e) =>
-                      setForm({ ...form, source: e.target.value })
-                    }
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
-                  >
-                    {(settings?.sources || ["Website", "Other"]).map((src) => (
-                      <option key={src} value={src}>
-                        {src}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(val) => setForm({ ...form, source: val })}
+                    options={settings?.sources || ["Website", "Other"]}
+                  />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
                     Priority
                   </label>
-                  <select
+                  <LuxurySelect
                     value={form.priority}
-                    onChange={(e) =>
-                      setForm({ ...form, priority: e.target.value })
-                    }
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
-                  >
-                    <option value="low">Low</option>
-                    <option value="medium">Medium</option>
-                    <option value="high">High</option>
-                    <option value="urgent">Urgent</option>
-                  </select>
+                    onChange={(val) => setForm({ ...form, priority: val })}
+                    options={[
+                      { value: "low", label: "Low", color: "#10b981" },
+                      { value: "medium", label: "Medium", color: "#f59e0b" },
+                      { value: "high", label: "High", color: "#f43f5e" },
+                      { value: "urgent", label: "Urgent", color: "#dc2626" },
+                    ]}
+                  />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
@@ -399,22 +386,19 @@ export default function LeadDrawer({
                     <label className="block text-xs font-semibold text-slate-700 mb-1">
                       Assigned To
                     </label>
-                    <select
+                    <LuxurySelect
                       value={form.assignedTo}
-                      onChange={(e) =>
-                        setForm({ ...form, assignedTo: e.target.value })
-                      }
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
-                    >
-                      <option value="">Unassigned</option>
-                      {users
-                        .filter((u) => u.role !== "admin")
-                        .map((u) => (
-                          <option key={u.id} value={u.id}>
-                            {u.name} ({u.role})
-                          </option>
-                        ))}
-                    </select>
+                      onChange={(val) => setForm({ ...form, assignedTo: val })}
+                      options={[
+                        { value: "", label: "Unassigned" },
+                        ...users
+                          .filter((u) => u.role !== "admin")
+                          .map((u) => ({
+                            value: u.id,
+                            label: `${u.name} (${u.role})`,
+                          })),
+                      ]}
+                    />
                   </div>
                 )}
               </div>
@@ -431,26 +415,26 @@ export default function LeadDrawer({
                           {cf.label}
                         </label>
                         {cf.type === "select" ? (
-                          <select
+                          <LuxurySelect
                             value={form.customFields?.[cf.key] || ""}
-                            onChange={(e) =>
+                            onChange={(val) =>
                               setForm({
                                 ...form,
                                 customFields: {
                                   ...form.customFields,
-                                  [cf.key]: e.target.value,
+                                  [cf.key]: val,
                                 },
                               })
                             }
-                            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
-                          >
-                            <option value="">Select...</option>
-                            {(cf.options || []).map((opt) => (
-                              <option key={opt} value={opt}>
-                                {opt}
-                              </option>
-                            ))}
-                          </select>
+                            placeholder="Select..."
+                            options={[
+                              { value: "", label: "Select..." },
+                              ...(cf.options || []).map((opt) => ({
+                                value: opt,
+                                label: opt,
+                              })),
+                            ]}
+                          />
                         ) : (
                           <input
                             type={cf.type}
