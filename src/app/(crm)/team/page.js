@@ -3,11 +3,13 @@
 import { useEffect, useState, useCallback } from "react";
 import { UserPlus, X, Shield, Trash2, Eye, Pencil } from "lucide-react";
 import { useCrm } from "@/context/CrmContext";
+import { useConfirm } from "@/context/ConfirmContext";
 import TeamDrawer from "@/components/TeamDrawer";
 import LuxurySelect from "@/components/LuxurySelect";
 
 export default function TeamPage() {
   const { user, refreshAll } = useCrm();
+  const confirmAction = useConfirm();
   const [members, setMembers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
@@ -80,7 +82,14 @@ export default function TeamPage() {
   };
 
   const handleDelete = async (id) => {
-    if (!confirm("Remove this team member?")) return;
+    const ok = await confirmAction({
+      title: "Remove Team Member",
+      message: "Are you sure you want to remove this team member from the CRM?",
+      confirmLabel: "Remove Member",
+      tone: "danger",
+      icon: "trash",
+    });
+    if (!ok) return;
     const res = await fetch(`/api/users/${id}`, { method: "DELETE" });
     if (res.ok) {
       fetchMembers();

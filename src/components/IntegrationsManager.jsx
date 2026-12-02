@@ -13,10 +13,12 @@ import {
   Terminal,
 } from "lucide-react";
 import { useCrm } from "@/context/CrmContext";
+import { useConfirm } from "@/context/ConfirmContext";
 import LuxurySelect from "@/components/LuxurySelect";
 
 export default function IntegrationsManager() {
   const { settings, users } = useCrm();
+  const confirmAction = useConfirm();
   const [integrations, setIntegrations] = useState([]);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
@@ -87,9 +89,14 @@ export default function IntegrationsManager() {
   };
 
   const handleDelete = async (id) => {
-    if (!confirm("Delete this API key? External apps using it will stop working.")) {
-      return;
-    }
+    const ok = await confirmAction({
+      title: "Delete API Key",
+      message: "Are you sure you want to delete this API key? External apps using it will stop working.",
+      confirmLabel: "Delete Key",
+      tone: "danger",
+      icon: "trash",
+    });
+    if (!ok) return;
     const res = await fetch(`/api/integrations/${id}`, { method: "DELETE" });
     if (res.ok) {
       setIntegrations((prev) => prev.filter((item) => item.id !== id));
@@ -241,8 +248,15 @@ export default function IntegrationsManager() {
 
                     <button
                       type="button"
-                      onClick={() => {
-                        if (confirm("Regenerate API key? Old key will stop working.")) {
+                      onClick={async () => {
+                        const ok = await confirmAction({
+                          title: "Regenerate API Key",
+                          message:
+                            "Generate a new API key? The previous key will immediately stop working.",
+                          confirmLabel: "Regenerate",
+                          tone: "warning",
+                        });
+                        if (ok) {
                           handlePatch(item.id, { regenerateKey: true });
                         }
                       }}

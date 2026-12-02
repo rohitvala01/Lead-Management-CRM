@@ -17,6 +17,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { useCrm } from "@/context/CrmContext";
+import { useConfirm } from "@/context/ConfirmContext";
 import LuxurySelect from "@/components/LuxurySelect";
 
 const ACTIVITY_ICONS = {
@@ -44,6 +45,7 @@ export default function LeadDrawer({
   onSaved,
 }) {
   const { user, settings, users } = useCrm();
+  const confirmAction = useConfirm();
   const [mounted, setMounted] = useState(false);
   const [animateIn, setAnimateIn] = useState(false);
   const [mode, setMode] = useState(initialMode);
@@ -183,6 +185,15 @@ export default function LeadDrawer({
   };
 
   const handleDeleteActivity = async (activityId) => {
+    const ok = await confirmAction({
+      title: "Delete Entry",
+      message: "Are you sure you want to delete this log entry permanently?",
+      confirmLabel: "Delete",
+      tone: "danger",
+      icon: "trash",
+    });
+    if (!ok) return;
+
     const res = await fetch(
       `/api/leads/${leadId}/activities/${activityId}`,
       { method: "DELETE" }

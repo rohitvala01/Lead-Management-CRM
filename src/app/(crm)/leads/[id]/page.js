@@ -17,6 +17,7 @@ import {
   Users,
 } from "lucide-react";
 import { useCrm } from "@/context/CrmContext";
+import { useConfirm } from "@/context/ConfirmContext";
 import LeadModal from "@/components/LeadModal";
 import LuxurySelect from "@/components/LuxurySelect";
 
@@ -31,6 +32,7 @@ export default function LeadDetailPage({ params }) {
   const { id } = use(params);
   const router = useRouter();
   const { user, settings, users } = useCrm();
+  const confirmAction = useConfirm();
 
   const [lead, setLead] = useState(null);
   const [activities, setActivities] = useState([]);
@@ -75,7 +77,14 @@ export default function LeadDetailPage({ params }) {
   };
 
   const handleDelete = async () => {
-    if (!confirm("Delete this lead permanently?")) return;
+    const ok = await confirmAction({
+      title: "Delete Lead",
+      message: "Are you sure you want to permanently delete this lead?",
+      confirmLabel: "Delete Lead",
+      tone: "danger",
+      icon: "trash",
+    });
+    if (!ok) return;
     const res = await fetch(`/api/leads/${id}`, { method: "DELETE" });
     if (res.ok) router.push("/leads");
   };

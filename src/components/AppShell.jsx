@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { useCrm } from "@/context/CrmContext";
+import { useConfirm } from "@/context/ConfirmContext";
 import FollowUpNotifier from "@/components/FollowUpNotifier";
 import CrmLogo from "@/components/CrmLogo";
 
@@ -27,7 +28,21 @@ const ROLE_BADGE_STYLES = {
 export default function AppShell({ children }) {
   const pathname = usePathname();
   const { user, settings, loading, logout } = useCrm();
+  const confirmAction = useConfirm();
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  const handleLogout = async () => {
+    const ok = await confirmAction({
+      title: "Sign Out",
+      message: "Are you sure you want to sign out of your CRM account?",
+      confirmLabel: "Sign Out",
+      tone: "danger",
+      icon: "logout",
+    });
+    if (ok) {
+      await logout();
+    }
+  };
 
   if (loading) {
     return (
@@ -128,7 +143,7 @@ export default function AppShell({ children }) {
               </div>
             </div>
             <button
-              onClick={logout}
+              onClick={handleLogout}
               className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 transition-colors cursor-pointer"
             >
               <LogOut className="h-3.5 w-3.5" />

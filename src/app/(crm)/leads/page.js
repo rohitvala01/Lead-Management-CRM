@@ -16,6 +16,7 @@ import {
   Check,
 } from "lucide-react";
 import { useCrm } from "@/context/CrmContext";
+import { useConfirm } from "@/context/ConfirmContext";
 import LeadModal from "@/components/LeadModal";
 import LeadDrawer from "@/components/LeadDrawer";
 import LuxurySelect from "@/components/LuxurySelect";
@@ -58,6 +59,7 @@ function formatFollowUp(dateVal) {
 function LeadsContent() {
   const searchParams = useSearchParams();
   const { user, settings, users } = useCrm();
+  const confirmAction = useConfirm();
 
   const [leads, setLeads] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -168,7 +170,15 @@ function LeadsContent() {
   };
 
   const handleDelete = async (leadId) => {
-    if (!confirm("Delete this lead permanently?")) return;
+    const ok = await confirmAction({
+      title: "Delete Lead",
+      message: "Are you sure you want to permanently delete this lead and all its activity logs?",
+      confirmLabel: "Delete Lead",
+      tone: "danger",
+      icon: "trash",
+    });
+    if (!ok) return;
+
     const res = await fetch(`/api/leads/${leadId}`, { method: "DELETE" });
     if (res.ok) {
       setLeads((prev) => prev.filter((l) => l.id !== leadId));
@@ -178,15 +188,17 @@ function LeadsContent() {
 
   const handleBulkDelete = async () => {
     if (!selectedIds.length) return;
-    if (
-      !confirm(
-        `Delete ${selectedIds.length} selected lead${
-          selectedIds.length === 1 ? "" : "s"
-        } permanently?`
-      )
-    ) {
-      return;
-    }
+    const ok = await confirmAction({
+      title: "Delete Selected Leads",
+      message: `Are you sure you want to permanently delete ${selectedIds.length} selected lead${
+        selectedIds.length === 1 ? "" : "s"
+      }?`,
+      confirmLabel: "Delete All",
+      tone: "danger",
+      icon: "trash",
+    });
+    if (!ok) return;
+
     const res = await fetch("/api/leads/bulk", {
       method: "DELETE",
       headers: { "Content-Type": "application/json" },
