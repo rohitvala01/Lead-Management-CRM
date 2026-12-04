@@ -7,6 +7,7 @@ import {
   LayoutDashboard,
   Users,
   Kanban,
+  CalendarDays,
   UserCog,
   Settings,
   LogOut,
@@ -65,6 +66,7 @@ export default function AppShell({ children }) {
     { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
     { href: "/leads", label: "Leads", icon: Users },
     { href: "/kanban", label: "Pipeline", icon: Kanban },
+    { href: "/calendar", label: "Calendar", icon: CalendarDays },
     ...(user?.role === "admin"
       ? [
           { href: "/team", label: "Team", icon: UserCog },
