@@ -48,19 +48,27 @@ export default function FollowUpNotifier() {
   }, []);
 
   useEffect(() => {
-    fetchAll();
-    const timer = setInterval(fetchAll, 5000);
-    const onRefresh = () => fetchAll();
+    const eventSource = new EventSource("/api/notifications/stream");
 
+    const handleNotifications = (event) => {
+      try {
+        const data = JSON.parse(event.data);
+        setFollowUps(data.followUpReminders || []);
+        setNotifications(data.notifications || []);
+      } catch {
+        // ignore malformed event payload
+      }
+    };
+
+    eventSource.addEventListener("notifications", handleNotifications);
+
+    const onRefresh = () => fetchAll();
     window.addEventListener("crm:refresh-reminders", onRefresh);
-    window.addEventListener("focus", onRefresh);
-    document.addEventListener("visibilitychange", onRefresh);
 
     return () => {
-      clearInterval(timer);
+      eventSource.removeEventListener("notifications", handleNotifications);
+      eventSource.close();
       window.removeEventListener("crm:refresh-reminders", onRefresh);
-      window.removeEventListener("focus", onRefresh);
-      document.removeEventListener("visibilitychange", onRefresh);
     };
   }, [fetchAll]);
 
