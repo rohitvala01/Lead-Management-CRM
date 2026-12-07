@@ -1,0 +1,331 @@
+import { NextResponse } from "next/server";
+import { connectDB } from "@/lib/db";
+import Integration from "@/models/Integration";
+import Lead from "@/models/Lead";
+import Activity from "@/models/Activity";
+import { ensureDefaultSettings } from "@/lib/seed";
+import { pickRoundRobinAssignee } from "@/lib/roundRobin";
+import { generateNextLeadCode } from "@/lib/leadCode";
+import { createNotifications, getActiveAdminIds } from "@/lib/notify";
+
+const PLATFORM_DEFAULT_SOURCES = {
+  meta: "Meta Ads",
+  "google-ads": "Google Ads",
+  linkedin: "LinkedIn",
+  whatsapp: "WhatsApp",
+  website: "Website",
+  zapier: "Zapier",
+  indiamart: "IndiaMART",
+  custom: "Webhook",
+};
+
+function extractFieldDataMap(fieldData = []) {
+  const map = {};
+  if (!Array.isArray(fieldData)) return map;
+  for (const item of fieldData) {
+    const key = (item.name || item.column_id || item.key || "").toLowerCase();
+    const val = Array.isArray(item.values)
+      ? item.values[0]
+      : item.string_value ?? item.value ?? "";
+    if (key && val !== undefined && val !== null) {
+      map[key] = String(val);
+    }
+  }
+  return map;
+}
+
+async function normalizePlatformPayload(platform, body, integration) {
+  let name = body.name || body.full_name || body.fullName || "";
+  let email = body.email || body.email_address || "";
+  let phone = body.phone || body.phone_number || body.mobile || "";
+  let company = body.company || body.organization || body.company_name || "";
+  let jobTitle = body.jobTitle || body.job_title || "";
+  let notes = body.notesSummary || body.notes || body.message || "";
+  const extraFields = { ...(body.customFields || {}) };
+
+  if (platform === "meta") {
+    const entryVal = body.entry?.[0]?.changes?.[0]?.value;
+    let fieldSource = body.field_data || entryVal?.field_data;
+
+    // If Meta sent a leadgen_id without field_data and Page Access Token is saved, fetch lead details
+    if (
+      !fieldSource &&
+      entryVal?.leadgen_id &&
+      integration?.config?.pageAccessToken
+    ) {
+      try {
+        const graphRes = await fetch(
+          `https://graph.facebook.com/v21.0/${encodeURIComponent(
+            entryVal.leadgen_id
+          )}?access_token=${encodeURIComponent(
+            integration.config.pageAccessToken
+          )}`
+        );
+        if (graphRes.ok) {
+          const graphData = await graphRes.json();
+          fieldSource = graphData.field_data;
+        }
+      } catch {
+        // Fallback to metadata if Graph API is unreachable
+      }
+    }
+
+    const mapped = extractFieldDataMap(fieldSource);
+    name =
+      name ||
+      mapped.full_name ||
+      [mapped.first_name, mapped.last_name].filter(Boolean).join(" ") ||
+      (entryVal?.leadgen_id ? `Meta Lead ${entryVal.leadgen_id}` : "");
+    email = email || mapped.email || "";
+    phone = phone || mapped.phone_number || mapped.phone || "";
+    company = company || mapped.company_name || "";
+    jobTitle = jobTitle || mapped.job_title || "";
+    if (entryVal?.form_id) extraFields.metaFormId = entryVal.form_id;
+    if (entryVal?.page_id) extraFields.metaPageId = entryVal.page_id;
+    if (entryVal?.leadgen_id) extraFields.leadgenId = entryVal.leadgen_id;
+  } else if (platform === "google-ads") {
+    const mapped = extractFieldDataMap(body.user_column_data);
+    name =
+      name ||
+      mapped.full_name ||
+      [mapped.first_name, mapped.last_name].filter(Boolean).join(" ") ||
+      "";
+    email = email || mapped.email || mapped.work_email || "";
+    phone = phone || mapped.phone_number || mapped.work_phone || "";
+    company = company || mapped.company_name || "";
+    jobTitle = jobTitle || mapped.job_title || "";
+    if (body.campaign_id) extraFields.googleCampaignId = String(body.campaign_id);
+    if (body.form_id) extraFields.googleFormId = String(body.form_id);
+  } else if (platform === "linkedin") {
+    const answers = body.formResponse?.answers || body.answers || [];
+    const mapped = {};
+    if (Array.isArray(answers)) {
+      for (const ans of answers) {
+        const k = (ans.questionId || ans.name || "").toLowerCase();
+        const v = ans.answerDetails?.textQuestionAnswer?.answer || ans.value || "";
+        if (k && v) mapped[k] = String(v);
+      }
+    }
+    name =
+      name ||
+      mapped.fullname ||
+      mapped.full_name ||
+      [mapped.firstname || mapped.first_name, mapped.lastname || mapped.last_name]
+        .filter(Boolean)
+        .join(" ") ||
+      "";
+    email = email || mapped.email || mapped.emailaddress || "";
+    phone = phone || mapped.phonenumber || mapped.phone || "";
+    company = company || mapped.company || mapped.companyname || "";
+    jobTitle = jobTitle || mapped.title || mapped.jobtitle || "";
+  } else if (platform === "whatsapp") {
+    const value = body.entry?.[0]?.changes?.[0]?.value;
+    const contact = value?.contacts?.[0];
+    const msg = value?.messages?.[0];
+    name =
+      name ||
+      contact?.profile?.name ||
+      (msg?.from ? `WhatsApp ${msg.from}` : "");
+    phone = phone || msg?.from || contact?.wa_id || "";
+    notes = notes || msg?.text?.body || msg?.button?.text || "";
+  } else if (platform === "indiamart") {
+    const data = body.RESPONSE || body;
+    name = name || data.SENDER_NAME || data.buyer_name || "";
+    email = email || data.SENDER_EMAIL || data.buyer_email || "";
+    phone = phone || data.SENDER_MOBILE || data.buyer_mobile || "";
+    company = company || data.SENDER_COMPANY || data.company_name || "";
+    notes =
+      notes ||
+      data.QUERY_MESSAGE ||
+      data.SUBJECT ||
+      data.QUERY_PRODUCT_NAME ||
+      "";
+  }
+
+  return {
+    name: String(name || "").trim(),
+    email: String(email || "").trim(),
+    phone: String(phone || "").trim(),
+    company: String(company || "").trim(),
+    jobTitle: String(jobTitle || "").trim(),
+    notesSummary: String(notes || "").trim(),
+    customFields: extraFields,
+  };
+}
+
+export async function GET(request, { params }) {
+  const { platform } = await params;
+  const { searchParams } = new URL(request.url);
+  const mode = searchParams.get("hub.mode");
+  const verifyToken = searchParams.get("hub.verify_token");
+  const challenge = searchParams.get("hub.challenge");
+
+  if (mode === "subscribe" && challenge) {
+    await connectDB();
+    const integration = await Integration.findOne({ platform }).lean();
+    if (
+      integration?.verifyToken &&
+      verifyToken &&
+      integration.verifyToken !== verifyToken
+    ) {
+      return NextResponse.json(
+        { error: "Verify token mismatch" },
+        { status: 403 }
+      );
+    }
+    return new NextResponse(challenge, { status: 200 });
+  }
+
+  if (challenge) {
+    return new NextResponse(challenge, { status: 200 });
+  }
+
+  return NextResponse.json({
+    ok: true,
+    platform,
+    message: `UniversalCRM ${platform} webhook endpoint ready`,
+  });
+}
+
+export async function POST(request, { params }) {
+  try {
+    const { platform } = await params;
+    const { searchParams } = new URL(request.url);
+
+    const headerKey = request.headers.get("x-api-key");
+    const authHeader = request.headers.get("authorization");
+    const bearerKey = authHeader?.startsWith("Bearer ")
+      ? authHeader.slice(7).trim()
+      : null;
+    const queryKey = searchParams.get("apiKey");
+    const body = await request.json();
+
+    const providedKey = (
+      headerKey ||
+      bearerKey ||
+      queryKey ||
+      body.apiKey ||
+      body.google_key ||
+      ""
+    ).trim();
+
+    await connectDB();
+
+    let integration = null;
+    if (providedKey) {
+      integration = await Integration.findOne({
+        $or: [{ apiKey: providedKey }, { "config.webhookKey": providedKey }],
+      });
+    } else {
+      // Allow native Meta / WhatsApp webhook callbacks matched by platform & page/phone ID
+      const entryVal = body.entry?.[0]?.changes?.[0]?.value;
+      if (platform === "meta" && entryVal?.page_id) {
+        integration = await Integration.findOne({
+          platform: "meta",
+          "config.pageId": String(entryVal.page_id),
+        });
+      } else if (platform === "whatsapp" && entryVal?.metadata?.phone_number_id) {
+        integration = await Integration.findOne({
+          platform: "whatsapp",
+          "config.phoneNumberId": String(entryVal.metadata.phone_number_id),
+        });
+      }
+    }
+
+    if (!integration) {
+      return NextResponse.json(
+        {
+          error:
+            "Unauthorized webhook request. Provide x-api-key header, ?apiKey=, or configure matching platform credentials.",
+        },
+        { status: 401 }
+      );
+    }
+
+    if (!integration.isActive) {
+      return NextResponse.json(
+        { error: "This integration is currently paused" },
+        { status: 403 }
+      );
+    }
+
+    const parsed = await normalizePlatformPayload(platform, body, integration);
+    if (!parsed.name) {
+      return NextResponse.json(
+        { error: "Lead name could not be extracted from payload" },
+        { status: 400 }
+      );
+    }
+
+    const wsId = integration.workspaceId || null;
+    const settings = await ensureDefaultSettings(wsId);
+    let assigneeId = integration.assignedTo || null;
+    if (!assigneeId && settings.autoAssignRoundRobin) {
+      assigneeId = await pickRoundRobinAssignee(wsId);
+    }
+
+    const leadCode = await generateNextLeadCode(wsId);
+    const leadSource =
+      body.source?.trim() ||
+      integration.source ||
+      PLATFORM_DEFAULT_SOURCES[platform] ||
+      "Website";
+
+    const lead = await Lead.create({
+      leadCode,
+      name: parsed.name,
+      email: parsed.email,
+      phone: parsed.phone,
+      company: parsed.company,
+      jobTitle: parsed.jobTitle,
+      status:
+        integration.defaultStatus || settings.statuses?.[0]?.id || "new",
+      source: leadSource,
+      priority: ["low", "medium", "high", "urgent"].includes(body.priority)
+        ? body.priority
+        : "medium",
+      assignedTo: assigneeId,
+      workspaceId: wsId,
+      customFields: parsed.customFields,
+      notesSummary: parsed.notesSummary,
+    });
+
+    await Activity.create({
+      lead: lead._id,
+      workspaceId: wsId,
+      type: "created",
+      content: `Lead captured via ${integration.name} (${lead.source})`,
+    });
+
+    integration.leadsCount = (integration.leadsCount || 0) + 1;
+    integration.lastLeadAt = new Date();
+    integration.isConnected = true;
+    await integration.save();
+
+    const adminIds = await getActiveAdminIds(wsId);
+    await createNotifications({
+      recipientIds: [...adminIds, assigneeId].filter(Boolean),
+      leadId: lead._id,
+      workspaceId: wsId,
+      type: "new_lead",
+      title: `New Lead via ${integration.name}`,
+      message: `"${lead.name}" arrived from ${lead.source}`,
+    });
+
+    return NextResponse.json(
+      {
+        success: true,
+        leadId: lead._id.toString(),
+        leadCode: lead.leadCode,
+        platform,
+      },
+      { status: 201 }
+    );
+  } catch (error) {
+    console.error("Platform webhook ingestion error:", error);
+    return NextResponse.json(
+      { error: "Failed to ingest platform lead" },
+      { status: 500 }
+    );
+  }
+}
