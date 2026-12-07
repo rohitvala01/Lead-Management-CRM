@@ -17,7 +17,6 @@ import {
   Sun,
   Moon,
   Clock,
-  Sparkles,
 } from "lucide-react";
 import { useCrm } from "@/context/CrmContext";
 import { useConfirm } from "@/context/ConfirmContext";
@@ -270,7 +269,6 @@ export default function AppShell({ children }) {
                 href="/#pricing"
                 className="inline-flex items-center gap-1 rounded-lg bg-white px-3 py-1 font-semibold text-indigo-700 shadow-xs hover:bg-indigo-50"
               >
-                <Sparkles className="h-3.5 w-3.5" />
                 Choose a Plan
               </Link>
             </div>

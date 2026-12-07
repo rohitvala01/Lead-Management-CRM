@@ -22,7 +22,6 @@ import {
   DollarSign,
   PlusCircle,
   PowerOff,
-  Sparkles,
   Pencil,
   X,
   Mail,
@@ -439,7 +438,7 @@ export default function SuperAdminDashboard() {
                 Paid Subscribers
               </span>
               <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
-                <Sparkles className="h-4 w-4" />
+                <CreditCard className="h-4 w-4" />
               </div>
             </div>
             <p className="mt-2 text-2xl font-extrabold text-slate-900">
@@ -1132,7 +1131,7 @@ export default function SuperAdminDashboard() {
                       </div>
                       <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-3">
                         <p className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500">
-                          <Sparkles className="h-3.5 w-3.5" />
+                          <ShieldCheck className="h-3.5 w-3.5" />
                           Plan &amp; Role
                         </p>
                         <p className="mt-1 text-xs font-bold capitalize text-slate-900">

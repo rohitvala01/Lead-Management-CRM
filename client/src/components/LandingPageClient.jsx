@@ -15,7 +15,6 @@ import {
   Lock,
   Plug,
   ShieldCheck,
-  Sparkles,
   Users,
   CalendarDays,
   Zap,
@@ -220,9 +219,6 @@ export default function LandingPageClient() {
               <span className="text-base font-extrabold tracking-tight text-slate-900">
                 UniversalCRM
               </span>
-              <span className="ml-2 hidden rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-600 sm:inline-block">
-                Lead Hub
-              </span>
             </div>
           </Link>
 
@@ -267,7 +263,6 @@ export default function LandingPageClient() {
                   }}
                   className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-indigo-700 cursor-pointer"
                 >
-                  <Sparkles className="h-3.5 w-3.5" />
                   Book Live Demo
                 </button>
               </>
@@ -281,11 +276,6 @@ export default function LandingPageClient() {
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12">
             <div className="lg:col-span-6 space-y-6">
-              <div className="inline-flex items-center gap-2 rounded-full border border-indigo-200 bg-indigo-50 px-3.5 py-1.5 text-xs font-semibold text-indigo-700">
-                <Zap className="h-3.5 w-3.5 text-indigo-600" />
-                Instant Live Demo + Automated Lead Capture CRM
-              </div>
-
               <h1 className="text-4xl font-extrabold tracking-tight text-slate-900 sm:text-5xl leading-[1.12]">
                 Capture Every Lead.{" "}
                 <span className="bg-gradient-to-r from-indigo-600 to-violet-600 bg-clip-text text-transparent">
@@ -349,9 +339,6 @@ export default function LandingPageClient() {
                       UniversalCRM — Live Lead Stream
                     </span>
                   </div>
-                  <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
-                    Real-time Sync
-                  </span>
                 </div>
 
                 <div className="mt-4 grid grid-cols-3 gap-3">
