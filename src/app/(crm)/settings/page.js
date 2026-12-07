@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import {
   Save,
   Plus,
@@ -12,9 +13,10 @@ import {
   GitBranch,
   Share2,
   SlidersHorizontal,
+  Plug,
+  ArrowRight,
 } from "lucide-react";
 import { useCrm } from "@/context/CrmContext";
-import IntegrationsManager from "@/components/IntegrationsManager";
 import LuxurySelect from "@/components/LuxurySelect";
 
 const INDUSTRIES = [
@@ -596,7 +598,28 @@ export default function SettingsPage() {
       </div>
       </form>
 
-      <IntegrationsManager />
+      <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+            <Plug className="h-5 w-5" />
+          </div>
+          <div>
+            <h2 className="text-base font-bold text-slate-900">
+              Platform Lead Capture Integrations
+            </h2>
+            <p className="text-xs text-slate-500">
+              Connect Meta Lead Ads, Google Ads, LinkedIn, WhatsApp, Website forms, Zapier, and API keys in the Integration Hub.
+            </p>
+          </div>
+        </div>
+        <Link
+          href="/integrations"
+          className="inline-flex items-center gap-1.5 self-start rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-indigo-700 sm:self-auto"
+        >
+          Open Integration Hub
+          <ArrowRight className="h-3.5 w-3.5" />
+        </Link>
+      </div>
     </div>
   );
 }

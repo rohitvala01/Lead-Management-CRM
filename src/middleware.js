@@ -5,7 +5,9 @@ const PROTECTED_PATHS = [
   "/dashboard",
   "/leads",
   "/kanban",
+  "/calendar",
   "/team",
+  "/integrations",
   "/settings",
 ];
 
@@ -41,7 +43,9 @@ export const config = {
     "/dashboard/:path*",
     "/leads/:path*",
     "/kanban/:path*",
+    "/calendar/:path*",
     "/team/:path*",
+    "/integrations/:path*",
     "/settings/:path*",
   ],
 };

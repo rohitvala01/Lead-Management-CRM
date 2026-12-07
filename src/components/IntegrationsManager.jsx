@@ -1,36 +1,62 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import Link from "next/link";
 import {
-  KeyRound,
-  Plus,
+  Plug,
   Copy,
   Check,
+  ChevronDown,
+  ChevronUp,
   RefreshCw,
+  Send,
+  KeyRound,
+  Plus,
   Trash2,
   Eye,
   EyeOff,
+  CheckCircle2,
+  AlertCircle,
+  Search,
+  ExternalLink,
   Terminal,
+  Info,
 } from "lucide-react";
 import { useCrm } from "@/context/CrmContext";
 import { useConfirm } from "@/context/ConfirmContext";
 import LuxurySelect from "@/components/LuxurySelect";
+import { PLATFORM_DEFINITIONS } from "@/lib/integrationPlatforms";
 
 export default function IntegrationsManager() {
   const { settings, users } = useCrm();
   const confirmAction = useConfirm();
+
   const [integrations, setIntegrations] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [creating, setCreating] = useState(false);
-  const [revealedKeys, setRevealedKeys] = useState({});
+  const [expandedId, setExpandedId] = useState("meta");
+  const [guideOpen, setGuideOpen] = useState({});
+  const [searchQuery, setSearchQuery] = useState("");
+  const [filterMode, setFilterMode] = useState("all"); // all | connected | available
   const [copiedId, setCopiedId] = useState("");
+  const [savingPlatform, setSavingPlatform] = useState("");
+  const [testingPlatform, setTestingPlatform] = useState("");
+  const [feedback, setFeedback] = useState({}); // { [platformId]: { type: 'success'|'error', text: string } }
 
-  const [newInt, setNewInt] = useState({
+  // Local draft state per platform
+  const [drafts, setDrafts] = useState({});
+
+  // Custom REST API keys state
+  const [creatingCustom, setCreatingCustom] = useState(false);
+  const [revealedKeys, setRevealedKeys] = useState({});
+  const [newCustom, setNewCustom] = useState({
     name: "",
     source: "Website",
     defaultStatus: "new",
     assignedTo: "",
   });
+
+  const origin =
+    typeof window !== "undefined" ? window.location.origin : "";
 
   const fetchIntegrations = useCallback(async () => {
     try {
@@ -48,21 +74,232 @@ export default function IntegrationsManager() {
     fetchIntegrations();
   }, [fetchIntegrations]);
 
-  const handleCreate = async (e) => {
+  // Initialize drafts only for platforms not yet populated in local state
+  useEffect(() => {
+    setDrafts((prev) => {
+      const nextDrafts = { ...prev };
+      for (const plat of PLATFORM_DEFINITIONS) {
+        if (nextDrafts[plat.id]) continue;
+        const existing = integrations.find((i) => i.platform === plat.id);
+        nextDrafts[plat.id] = {
+          source: existing?.source || plat.defaultSource,
+          defaultStatus:
+            existing?.defaultStatus || settings?.statuses?.[0]?.id || "new",
+          assignedTo: existing?.assignedTo?.id || "",
+          config: { ...(existing?.config || {}) },
+        };
+      }
+      return nextDrafts;
+    });
+  }, [integrations, settings]);
+
+  const copyText = (text, tag) => {
+    navigator.clipboard.writeText(text);
+    setCopiedId(tag);
+    setTimeout(() => setCopiedId(""), 1800);
+  };
+
+  const setPlatformFeedback = (platId, type, text) => {
+    setFeedback((prev) => ({ ...prev, [platId]: { type, text } }));
+    setTimeout(() => {
+      setFeedback((prev) => {
+        const copy = { ...prev };
+        delete copy[platId];
+        return copy;
+      });
+    }, 4500);
+  };
+
+  const updateDraft = (platId, patch) => {
+    setDrafts((prev) => ({
+      ...prev,
+      [platId]: {
+        ...(prev[platId] || { config: {} }),
+        ...patch,
+      },
+    }));
+  };
+
+  const updateDraftConfig = (platId, key, value) => {
+    setDrafts((prev) => ({
+      ...prev,
+      [platId]: {
+        ...(prev[platId] || {}),
+        config: {
+          ...(prev[platId]?.config || {}),
+          [key]: value,
+        },
+      },
+    }));
+  };
+
+  const handleSavePlatform = async (plat) => {
+    const existing = integrations.find((i) => i.platform === plat.id);
+    const draft = drafts[plat.id] || {};
+
+    // Validate required fields
+    for (const f of plat.fields) {
+      if (f.required && !String(draft.config?.[f.key] || "").trim()) {
+        setPlatformFeedback(
+          plat.id,
+          "error",
+          `Please fill in required field: ${f.label}`
+        );
+        return;
+      }
+    }
+
+    setSavingPlatform(plat.id);
+    try {
+      const payload = {
+        name: plat.name,
+        platform: plat.id,
+        source: draft.source || plat.defaultSource,
+        defaultStatus: draft.defaultStatus || "new",
+        assignedTo: draft.assignedTo || null,
+        config: draft.config || {},
+        isConnected: true,
+        isActive: true,
+      };
+
+      const res = existing
+        ? await fetch(`/api/integrations/${existing.id}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          })
+        : await fetch("/api/integrations", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+
+      if (res.ok) {
+        const { integration } = await res.json();
+        setIntegrations((prev) => {
+          const exists = prev.some((item) => item.id === integration.id);
+          return exists
+            ? prev.map((item) => (item.id === integration.id ? integration : item))
+            : [integration, ...prev];
+        });
+        setPlatformFeedback(
+          plat.id,
+          "success",
+          `${plat.name} saved & connected!`
+        );
+      } else {
+        const err = await res.json();
+        setPlatformFeedback(
+          plat.id,
+          "error",
+          err.error || "Failed to save integration"
+        );
+      }
+    } finally {
+      setSavingPlatform("");
+    }
+  };
+
+  const handleToggleActive = async (plat, existing) => {
+    if (!existing) return;
+    const res = await fetch(`/api/integrations/${existing.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ isActive: !existing.isActive }),
+    });
+    if (res.ok) {
+      const { integration } = await res.json();
+      setIntegrations((prev) =>
+        prev.map((item) => (item.id === integration.id ? integration : item))
+      );
+    }
+  };
+
+  const handleRegenerateVerifyToken = async (plat, existing) => {
+    if (!existing) return;
+    const res = await fetch(`/api/integrations/${existing.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        regenerateVerifyToken: true,
+        regenerateKey: true,
+      }),
+    });
+    if (res.ok) {
+      const { integration } = await res.json();
+      setIntegrations((prev) =>
+        prev.map((item) => (item.id === integration.id ? integration : item))
+      );
+      setPlatformFeedback(plat.id, "success", "Credentials regenerated.");
+    }
+  };
+
+  const handleSendTestLead = async (plat) => {
+    let existing = integrations.find((i) => i.platform === plat.id);
+    if (!existing) {
+      setPlatformFeedback(
+        plat.id,
+        "error",
+        "Please click 'Save & Connect' first before sending a test lead."
+      );
+      return;
+    }
+    setTestingPlatform(plat.id);
+    try {
+      const res = await fetch(plat.webhookPath, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-api-key": existing.apiKey,
+        },
+        body: JSON.stringify({
+          name: `Test Lead (${plat.name})`,
+          email: `test.${plat.id}@example.com`,
+          phone: "+91 98765 00000",
+          company: "Sample Prospect Co.",
+          notesSummary: `Automated test lead captured from ${plat.name} Integration Hub.`,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        await fetchIntegrations();
+        setPlatformFeedback(
+          plat.id,
+          "success",
+          `Test lead created (${data.leadCode})! Check your Leads page.`
+        );
+      } else {
+        setPlatformFeedback(
+          plat.id,
+          "error",
+          data.error || "Test webhook failed"
+        );
+      }
+    } finally {
+      setTestingPlatform("");
+    }
+  };
+
+  // Custom webhook handlers
+  const handleCreateCustom = async (e) => {
     e.preventDefault();
-    if (!newInt.name.trim()) return;
-    setCreating(true);
+    if (!newCustom.name.trim()) return;
+    setCreatingCustom(true);
     try {
       const res = await fetch("/api/integrations", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(newInt),
+        body: JSON.stringify({
+          ...newCustom,
+          platform: "custom",
+          isConnected: true,
+        }),
       });
       if (res.ok) {
         const { integration } = await res.json();
         setIntegrations((prev) => [integration, ...prev]);
         setRevealedKeys((prev) => ({ ...prev, [integration.id]: true }));
-        setNewInt({
+        setNewCustom({
           name: "",
           source: settings?.sources?.[0] || "Website",
           defaultStatus: settings?.statuses?.[0]?.id || "new",
@@ -70,28 +307,15 @@ export default function IntegrationsManager() {
         });
       }
     } finally {
-      setCreating(false);
+      setCreatingCustom(false);
     }
   };
 
-  const handlePatch = async (id, patch) => {
-    const res = await fetch(`/api/integrations/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(patch),
-    });
-    if (res.ok) {
-      const { integration } = await res.json();
-      setIntegrations((prev) =>
-        prev.map((item) => (item.id === id ? integration : item))
-      );
-    }
-  };
-
-  const handleDelete = async (id) => {
+  const handleDeleteCustom = async (id) => {
     const ok = await confirmAction({
       title: "Delete API Key",
-      message: "Are you sure you want to delete this API key? External apps using it will stop working.",
+      message:
+        "Are you sure you want to delete this API key? External apps using it will stop working.",
       confirmLabel: "Delete Key",
       tone: "danger",
       icon: "trash",
@@ -103,249 +327,698 @@ export default function IntegrationsManager() {
     }
   };
 
-  const copyText = (text, tag) => {
-    navigator.clipboard.writeText(text);
-    setCopiedId(tag);
-    setTimeout(() => setCopiedId(""), 1800);
-  };
+  const customIntegrations = integrations.filter(
+    (i) => !i.platform || i.platform === "custom"
+  );
 
-  const webhookUrl =
-    typeof window !== "undefined"
-      ? `${window.location.origin}/api/webhooks/leads`
-      : "/api/webhooks/leads";
+  const connectedCount = PLATFORM_DEFINITIONS.filter((p) => {
+    const found = integrations.find((i) => i.platform === p.id);
+    return found?.isConnected && found?.isActive;
+  }).length;
+
+  const totalCapturedLeads = integrations.reduce(
+    (sum, i) => sum + (i.leadsCount || 0),
+    0
+  );
+
+  const filteredPlatforms = PLATFORM_DEFINITIONS.filter((plat) => {
+    const existing = integrations.find((i) => i.platform === plat.id);
+    const isConnected = Boolean(existing?.isConnected);
+    if (filterMode === "connected" && !isConnected) return false;
+    if (filterMode === "available" && isConnected) return false;
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      return (
+        plat.name.toLowerCase().includes(q) ||
+        plat.subtitle.toLowerCase().includes(q) ||
+        plat.defaultSource.toLowerCase().includes(q)
+      );
+    }
+    return true;
+  });
+
+  const statusOptions = (settings?.statuses || []).map((st) => ({
+    value: st.id,
+    label: st.label,
+  }));
+
+  const userOptions = [
+    { value: "", label: "Round-Robin / Auto" },
+    ...(users || [])
+      .filter((u) => u.isActive !== false)
+      .map((u) => ({ value: u.id, label: u.name })),
+  ];
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs space-y-5">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b border-slate-100 pb-4">
-        <div className="flex items-center gap-2.5">
+    <div className="mx-auto max-w-5xl space-y-6">
+      {/* Header Banner */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+          <div className="flex items-start gap-3.5">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600 border border-indigo-100">
+              <Plug className="h-5 w-5" />
+            </div>
+            <div>
+              <h1 className="text-xl font-bold text-slate-900">
+                Integration Hub
+              </h1>
+              <p className="mt-0.5 text-sm text-slate-500">
+                Connect and configure external platforms to capture leads
+                automatically into your CRM.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs">
+              <span className="font-semibold text-slate-900">
+                {connectedCount}
+              </span>{" "}
+              <span className="text-slate-500">
+                / {PLATFORM_DEFINITIONS.length} Platforms Connected
+              </span>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs">
+              <span className="font-semibold text-indigo-600">
+                {totalCapturedLeads}
+              </span>{" "}
+              <span className="text-slate-500">Leads Captured</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Search & Filter */}
+        <div className="mt-5 flex flex-col gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="relative flex-1 max-w-sm">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search Meta, Google Ads, WhatsApp, Zapier..."
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-9 pr-3 py-2 text-sm focus:border-indigo-500 focus:bg-white focus:outline-none"
+            />
+          </div>
+
+          <div className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 p-1">
+            {[
+              { id: "all", label: "All Platforms" },
+              { id: "connected", label: "Connected" },
+              { id: "available", label: "Not Connected" },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setFilterMode(tab.id)}
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                  filterMode === tab.id
+                    ? "bg-white text-slate-900 shadow-xs"
+                    : "text-slate-500 hover:text-slate-800"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Section Label */}
+      <div className="flex items-center gap-2 px-1 text-xs font-bold tracking-wider text-slate-500 uppercase">
+        <Plug className="h-3.5 w-3.5 text-indigo-500" />
+        Active Workspace Integrations
+      </div>
+
+      {/* Platform Cards */}
+      {loading ? (
+        <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-400">
+          Loading platform integrations...
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {filteredPlatforms.map((plat) => {
+            const existing = integrations.find((i) => i.platform === plat.id);
+            const isExpanded = expandedId === plat.id;
+            const isConnected = Boolean(existing?.isConnected);
+            const isActive = existing ? Boolean(existing.isActive) : false;
+            const draft = drafts[plat.id] || {
+              source: plat.defaultSource,
+              defaultStatus: settings?.statuses?.[0]?.id || "new",
+              assignedTo: "",
+              config: {},
+            };
+            const webhookUrl = `${origin}${plat.webhookPath}`;
+            const tokenValue =
+              plat.id === "meta" || plat.id === "whatsapp"
+                ? existing?.verifyToken || "Save & Connect to generate token"
+                : existing?.apiKey || "Save & Connect to generate API key";
+            const msg = feedback[plat.id];
+
+            return (
+              <div
+                key={plat.id}
+                className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs transition-all"
+              >
+                {/* Card Header */}
+                <div className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex items-center gap-3.5">
+                    <div
+                      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border text-xs font-extrabold tracking-tight ${plat.accentBg}`}
+                    >
+                      {plat.badgeText}
+                    </div>
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h2 className="text-base font-bold text-slate-900">
+                          {plat.name}
+                        </h2>
+                        <span
+                          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                            isConnected && isActive
+                              ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                              : isConnected && !isActive
+                              ? "bg-amber-50 text-amber-700 border border-amber-200"
+                              : "bg-slate-100 text-slate-600 border border-slate-200"
+                          }`}
+                        >
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full ${
+                              isConnected && isActive
+                                ? "bg-emerald-500"
+                                : isConnected && !isActive
+                                ? "bg-amber-500"
+                                : "bg-slate-400"
+                            }`}
+                          />
+                          {isConnected
+                            ? isActive
+                              ? "Connected"
+                              : "Paused"
+                            : "Not Connected"}
+                        </span>
+                        {existing?.leadsCount > 0 && (
+                          <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700">
+                            {existing.leadsCount} leads
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        {plat.subtitle}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    {existing && (
+                      <button
+                        type="button"
+                        onClick={() => handleToggleActive(plat, existing)}
+                        className={`rounded-xl border px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                          isActive
+                            ? "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                            : "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                        }`}
+                      >
+                        {isActive ? "Pause" : "Resume"}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setExpandedId(isExpanded ? "" : plat.id)
+                      }
+                      className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                        isExpanded
+                          ? "bg-indigo-600 text-white hover:bg-indigo-700"
+                          : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
+                      }`}
+                    >
+                      {isExpanded ? (
+                        <>
+                          <ChevronUp className="h-3.5 w-3.5" />
+                          Hide Setup
+                        </>
+                      ) : (
+                        <>
+                          <ChevronDown className="h-3.5 w-3.5" />
+                          Configure
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Expanded Setup Panel */}
+                {isExpanded && (
+                  <div className="border-t border-slate-100 bg-slate-50/40 p-5 space-y-5">
+                    <p className="text-xs leading-relaxed text-slate-600">
+                      {plat.description}
+                    </p>
+
+                    <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-5">
+                      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b border-slate-100 pb-3.5">
+                        <div>
+                          <h3 className="text-sm font-bold text-slate-900">
+                            {plat.name} Integration Settings
+                          </h3>
+                          <p className="text-xs text-slate-500">
+                            Configure your webhook receiver credentials and
+                            authorize lead imports.
+                          </p>
+                        </div>
+                        {existing && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleRegenerateVerifyToken(plat, existing)
+                            }
+                            className="inline-flex items-center gap-1.5 self-start rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 cursor-pointer"
+                          >
+                            <RefreshCw className="h-3 w-3" />
+                            Regenerate Keys
+                          </button>
+                        )}
+                      </div>
+
+                      {/* Webhook URI & Verify Token / API Key */}
+                      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                        <div>
+                          <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                            {plat.webhookLabel}
+                          </label>
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="text"
+                              readOnly
+                              value={webhookUrl}
+                              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-xs text-slate-700 focus:outline-none"
+                            />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                copyText(webhookUrl, `${plat.id}-uri`)
+                              }
+                              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 cursor-pointer"
+                              title="Copy Webhook URI"
+                            >
+                              {copiedId === `${plat.id}-uri` ? (
+                                <Check className="h-4 w-4 text-emerald-600" />
+                              ) : (
+                                <Copy className="h-4 w-4" />
+                              )}
+                            </button>
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                            {plat.tokenLabel}
+                          </label>
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="text"
+                              readOnly
+                              value={tokenValue}
+                              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-xs text-slate-700 focus:outline-none"
+                            />
+                            <button
+                              type="button"
+                              disabled={!existing}
+                              onClick={() =>
+                                copyText(tokenValue, `${plat.id}-tok`)
+                              }
+                              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
+                              title="Copy Token"
+                            >
+                              {copiedId === `${plat.id}-tok` ? (
+                                <Check className="h-4 w-4 text-emerald-600" />
+                              ) : (
+                                <Copy className="h-4 w-4" />
+                              )}
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Step-by-step Guide Accordion */}
+                      <div className="rounded-xl border border-slate-200 bg-slate-50/70">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setGuideOpen((prev) => ({
+                              ...prev,
+                              [plat.id]: !prev[plat.id],
+                            }))
+                          }
+                          className="flex w-full items-center justify-between px-4 py-3 text-left text-xs font-semibold text-slate-800 cursor-pointer"
+                        >
+                          <span className="flex items-center gap-2">
+                            <Info className="h-4 w-4 text-indigo-600" />
+                            How to connect {plat.name} — Step-by-step guide
+                          </span>
+                          {guideOpen[plat.id] ? (
+                            <ChevronUp className="h-4 w-4 text-slate-400" />
+                          ) : (
+                            <ChevronDown className="h-4 w-4 text-slate-400" />
+                          )}
+                        </button>
+                        {guideOpen[plat.id] && (
+                          <ol className="space-y-2 border-t border-slate-200 px-4 py-3 text-xs text-slate-600 list-decimal list-inside">
+                            {plat.guideSteps.map((step, i) => (
+                              <li key={i} className="leading-relaxed">
+                                {step}
+                              </li>
+                            ))}
+                          </ol>
+                        )}
+                      </div>
+
+                      {/* Platform-specific Credential Fields */}
+                      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                        {plat.fields.map((field) => (
+                          <div
+                            key={field.key}
+                            className={
+                              field.type === "textarea" ? "md:col-span-2" : ""
+                            }
+                          >
+                            <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                              {field.label}{" "}
+                              {field.required && (
+                                <span className="text-rose-500">*</span>
+                              )}
+                            </label>
+                            {field.type === "textarea" ? (
+                              <textarea
+                                rows={2}
+                                placeholder={field.placeholder}
+                                value={draft.config?.[field.key] || ""}
+                                onChange={(e) =>
+                                  updateDraftConfig(
+                                    plat.id,
+                                    field.key,
+                                    e.target.value
+                                  )
+                                }
+                                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-xs focus:border-indigo-500 focus:outline-none"
+                              />
+                            ) : (
+                              <input
+                                type="text"
+                                placeholder={field.placeholder}
+                                value={draft.config?.[field.key] || ""}
+                                onChange={(e) =>
+                                  updateDraftConfig(
+                                    plat.id,
+                                    field.key,
+                                    e.target.value
+                                  )
+                                }
+                                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                              />
+                            )}
+                            {field.hint && (
+                              <p className="mt-1 text-[11px] text-slate-400">
+                                {field.hint}
+                              </p>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+
+                      {/* Website Public Capture Form shortcut */}
+                      {plat.id === "website" && (
+                        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-indigo-100 bg-indigo-50/60 px-4 py-3">
+                          <div className="text-xs">
+                            <p className="font-semibold text-indigo-900">
+                              Built-in Public Lead Capture Form
+                            </p>
+                            <p className="text-indigo-700/80">
+                              Share <code className="font-mono">/capture</code>{" "}
+                              directly or embed it on your site.
+                            </p>
+                          </div>
+                          <Link
+                            href="/capture"
+                            target="_blank"
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-indigo-700 border border-indigo-200 hover:bg-indigo-50"
+                          >
+                            Open /capture
+                            <ExternalLink className="h-3.5 w-3.5" />
+                          </Link>
+                        </div>
+                      )}
+
+                      {/* Lead Routing Controls */}
+                      <div className="grid grid-cols-1 gap-4 border-t border-slate-100 pt-4 sm:grid-cols-3">
+                        <div>
+                          <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                            Lead Source Tag
+                          </label>
+                          <input
+                            type="text"
+                            value={draft.source || plat.defaultSource}
+                            onChange={(e) =>
+                              updateDraft(plat.id, { source: e.target.value })
+                            }
+                            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                            Default Pipeline Stage
+                          </label>
+                          <LuxurySelect
+                            value={draft.defaultStatus || "new"}
+                            onChange={(val) =>
+                              updateDraft(plat.id, { defaultStatus: val })
+                            }
+                            options={statusOptions}
+                          />
+                        </div>
+
+                        <div>
+                          <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                            Auto-Assign To
+                          </label>
+                          <LuxurySelect
+                            value={draft.assignedTo || ""}
+                            onChange={(val) =>
+                              updateDraft(plat.id, { assignedTo: val })
+                            }
+                            options={userOptions}
+                          />
+                        </div>
+                      </div>
+
+                      {/* Feedback Banner */}
+                      {msg && (
+                        <div
+                          className={`flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-xs font-medium ${
+                            msg.type === "success"
+                              ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                              : "bg-rose-50 text-rose-700 border border-rose-200"
+                          }`}
+                        >
+                          {msg.type === "success" ? (
+                            <CheckCircle2 className="h-4 w-4 shrink-0" />
+                          ) : (
+                            <AlertCircle className="h-4 w-4 shrink-0" />
+                          )}
+                          {msg.text}
+                        </div>
+                      )}
+
+                      {/* Actions Footer */}
+                      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+                        <button
+                          type="button"
+                          disabled={testingPlatform === plat.id}
+                          onClick={() => handleSendTestLead(plat)}
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60 cursor-pointer"
+                        >
+                          <Send className="h-3.5 w-3.5 text-indigo-600" />
+                          {testingPlatform === plat.id
+                            ? "Sending Test Lead..."
+                            : "Send Test Lead"}
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={savingPlatform === plat.id}
+                          onClick={() => handleSavePlatform(plat)}
+                          className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2 text-xs font-semibold text-white shadow-xs hover:bg-indigo-700 disabled:opacity-60 cursor-pointer"
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          {savingPlatform === plat.id
+                            ? "Saving..."
+                            : isConnected
+                            ? "Update Settings"
+                            : "Save & Connect"}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Custom API Keys & Universal Webhook Section */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs space-y-5">
+        <div className="flex items-center gap-2.5 border-b border-slate-100 pb-4">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-50 text-violet-600">
             <KeyRound className="h-4 w-4" />
           </div>
           <div>
             <h2 className="text-base font-bold text-slate-900">
-              API Keys &amp; Webhook Integrations
+              Custom REST API Keys
             </h2>
             <p className="text-xs text-slate-500">
-              Connect external websites, Meta Lead Ads, Google Ads, WhatsApp, or Zapier to{" "}
+              Create additional API keys for custom apps or mobile backends using{" "}
               <code className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-700">
                 POST /api/webhooks/leads
               </code>
             </p>
           </div>
         </div>
-      </div>
 
-      {/* Create New Integration */}
-      <form
-        onSubmit={handleCreate}
-        className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4 sm:grid-cols-2 lg:grid-cols-5"
-      >
-        <input
-          type="text"
-          required
-          placeholder="Integration Name (e.g. Facebook Ads)"
-          value={newInt.name}
-          onChange={(e) => setNewInt({ ...newInt, name: e.target.value })}
-          className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
-        />
-
-        <LuxurySelect
-          value={newInt.source}
-          onChange={(val) => setNewInt({ ...newInt, source: val })}
-          options={(settings?.sources || ["Website", "Other"]).map((src) => ({
-            value: src,
-            label: `Source: ${src}`,
-          }))}
-        />
-
-        <LuxurySelect
-          value={newInt.defaultStatus}
-          onChange={(val) => setNewInt({ ...newInt, defaultStatus: val })}
-          options={(settings?.statuses || []).map((st) => ({
-            value: st.id,
-            label: `Status: ${st.label}`,
-            color: st.color,
-          }))}
-        />
-
-        <LuxurySelect
-          value={newInt.assignedTo}
-          onChange={(val) => setNewInt({ ...newInt, assignedTo: val })}
-          options={[
-            { value: "", label: "Assign: Auto / Round-Robin" },
-            ...users
-              .filter((u) => u.role !== "admin")
-              .map((u) => ({
-                value: u.id,
-                label: `Assign: ${u.name}`,
-              })),
-          ]}
-        />
-
-        <button
-          type="submit"
-          disabled={creating}
-          className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60 cursor-pointer"
+        <form
+          onSubmit={handleCreateCustom}
+          className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4 sm:grid-cols-2 lg:grid-cols-5"
         >
-          <Plus className="h-4 w-4" />
-          {creating ? "Generating..." : "Generate API Key"}
-        </button>
-      </form>
+          <input
+            type="text"
+            required
+            placeholder="Key Name (e.g. Mobile App)"
+            value={newCustom.name}
+            onChange={(e) =>
+              setNewCustom({ ...newCustom, name: e.target.value })
+            }
+            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+          />
 
-      {/* Integrations List */}
-      {loading ? (
-        <p className="py-6 text-center text-xs text-slate-400">
-          Loading integrations...
-        </p>
-      ) : integrations.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-slate-200 py-8 text-center text-xs text-slate-500">
-          No API keys created yet. Generate one above to connect your first external lead source.
-        </div>
-      ) : (
-        <div className="space-y-3">
-          {integrations.map((item) => {
-            const revealed = Boolean(revealedKeys[item.id]);
-            const maskedKey = `${item.apiKey.slice(0, 12)}••••••••••••••••${item.apiKey.slice(-4)}`;
-            const curlSnippet = `curl -X POST "${webhookUrl}" -H "Content-Type: application/json" -H "x-api-key: ${item.apiKey}" -d '{"name":"John Doe","email":"john@example.com","phone":"9876543210","company":"Acme"}'`;
+          <LuxurySelect
+            value={newCustom.source}
+            onChange={(val) => setNewCustom({ ...newCustom, source: val })}
+            options={(settings?.sources || ["Website"]).map((src) => ({
+              value: src,
+              label: `Source: ${src}`,
+            }))}
+          />
 
-            return (
-              <div
-                key={item.id}
-                className="rounded-xl border border-slate-200 bg-slate-50/40 p-4 space-y-3"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <h3 className="text-sm font-bold text-slate-900">
-                      {item.name}
-                    </h3>
-                    <span className="rounded-md bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700">
-                      {item.source}
-                    </span>
-                    <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
-                      {item.assignedTo?.name
-                        ? `Assigned: ${item.assignedTo.name}`
-                        : "Round-Robin / Unassigned"}
-                    </span>
-                    <span className="text-[11px] text-slate-500">
-                      {item.leadsCount || 0} leads received
-                    </span>
-                  </div>
+          <LuxurySelect
+            value={newCustom.defaultStatus}
+            onChange={(val) =>
+              setNewCustom({ ...newCustom, defaultStatus: val })
+            }
+            options={statusOptions.map((s) => ({
+              value: s.value,
+              label: `Stage: ${s.label}`,
+            }))}
+          />
 
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handlePatch(item.id, { isActive: !item.isActive })
-                      }
-                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold cursor-pointer ${
-                        item.isActive
-                          ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                          : "bg-slate-100 text-slate-500 border border-slate-200"
-                      }`}
-                    >
-                      {item.isActive ? "Active" : "Paused"}
-                    </button>
+          <LuxurySelect
+            value={newCustom.assignedTo}
+            onChange={(val) => setNewCustom({ ...newCustom, assignedTo: val })}
+            options={userOptions}
+          />
 
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        const ok = await confirmAction({
-                          title: "Regenerate API Key",
-                          message:
-                            "Generate a new API key? The previous key will immediately stop working.",
-                          confirmLabel: "Regenerate",
-                          tone: "warning",
-                        });
-                        if (ok) {
-                          handlePatch(item.id, { regenerateKey: true });
+          <button
+            type="submit"
+            disabled={creatingCustom}
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60 cursor-pointer"
+          >
+            <Plus className="h-4 w-4" />
+            {creatingCustom ? "Creating..." : "Create API Key"}
+          </button>
+        </form>
+
+        {customIntegrations.length > 0 && (
+          <div className="space-y-3">
+            {customIntegrations.map((item) => {
+              const revealed = revealedKeys[item.id];
+              const masked = `${item.apiKey.slice(0, 12)}••••••••••••${item.apiKey.slice(-4)}`;
+              return (
+                <div
+                  key={item.id}
+                  className="flex flex-col gap-3 rounded-xl border border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-bold text-slate-900">
+                        {item.name}
+                      </span>
+                      <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                        {item.source}
+                      </span>
+                      <span className="text-[11px] text-slate-500">
+                        {item.leadsCount || 0} leads
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <code className="rounded-lg bg-slate-100 px-2.5 py-1 font-mono text-xs text-slate-700">
+                        {revealed ? item.apiKey : masked}
+                      </code>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setRevealedKeys((p) => ({
+                            ...p,
+                            [item.id]: !p[item.id],
+                          }))
                         }
-                      }}
-                      className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-500 hover:bg-slate-100 cursor-pointer"
-                      title="Regenerate API Key"
-                    >
-                      <RefreshCw className="h-3.5 w-3.5" />
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(item.id)}
-                      className="rounded-lg bg-rose-50 p-1.5 text-rose-600 hover:bg-rose-100 cursor-pointer"
-                      title="Delete Integration"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+                        className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+                      >
+                        {revealed ? (
+                          <EyeOff className="h-3.5 w-3.5" />
+                        ) : (
+                          <Eye className="h-3.5 w-3.5" />
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => copyText(item.apiKey, item.id)}
+                        className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+                      >
+                        {copiedId === item.id ? (
+                          <Check className="h-3.5 w-3.5 text-emerald-600" />
+                        ) : (
+                          <Copy className="h-3.5 w-3.5" />
+                        )}
+                      </button>
+                    </div>
                   </div>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <code className="flex-1 min-w-[240px] rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-mono text-xs text-slate-700 truncate">
-                    {revealed ? item.apiKey : maskedKey}
-                  </code>
-
                   <button
                     type="button"
-                    onClick={() =>
-                      setRevealedKeys((prev) => ({
-                        ...prev,
-                        [item.id]: !revealed,
-                      }))
-                    }
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                    onClick={() => handleDeleteCustom(item.id)}
+                    className="inline-flex items-center gap-1 self-start rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-50 cursor-pointer"
                   >
-                    {revealed ? (
-                      <>
-                        <EyeOff className="h-3.5 w-3.5" />
-                        Hide
-                      </>
-                    ) : (
-                      <>
-                        <Eye className="h-3.5 w-3.5" />
-                        Show
-                      </>
-                    )}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => copyText(item.apiKey, `key-${item.id}`)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
-                  >
-                    {copiedId === `key-${item.id}` ? (
-                      <>
-                        <Check className="h-3.5 w-3.5 text-emerald-600" />
-                        Copied
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="h-3.5 w-3.5" />
-                        Copy Key
-                      </>
-                    )}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => copyText(curlSnippet, `curl-${item.id}`)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
-                  >
-                    {copiedId === `curl-${item.id}` ? (
-                      <>
-                        <Check className="h-3.5 w-3.5 text-emerald-600" />
-                        Copied cURL
-                      </>
-                    ) : (
-                      <>
-                        <Terminal className="h-3.5 w-3.5" />
-                        Copy cURL
-                      </>
-                    )}
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Delete
                   </button>
                 </div>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
+        )}
+
+        <div className="rounded-xl bg-slate-900 p-4 text-slate-200">
+          <div className="mb-2 flex items-center gap-2 text-xs font-semibold text-indigo-300">
+            <Terminal className="h-3.5 w-3.5" />
+            Quick cURL Example (Universal Webhook)
+          </div>
+          <pre className="overflow-x-auto text-[11px] leading-relaxed text-slate-300">
+{`curl -X POST "${origin}/api/webhooks/leads" \\
+  -H "Content-Type: application/json" \\
+  -H "x-api-key: YOUR_API_KEY" \\
+  -d '{"name":"Priya Sharma","email":"priya@example.com","phone":"+91 9876543210","company":"Acme Corp"}'`}
+          </pre>
         </div>
-      )}
+      </div>
     </div>
   );
 }

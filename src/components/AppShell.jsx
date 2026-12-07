@@ -9,6 +9,7 @@ import {
   Kanban,
   CalendarDays,
   UserCog,
+  Plug,
   Settings,
   LogOut,
   Menu,
@@ -70,6 +71,7 @@ export default function AppShell({ children }) {
     ...(user?.role === "admin"
       ? [
           { href: "/team", label: "Team", icon: UserCog },
+          { href: "/integrations", label: "Integrations", icon: Plug },
           { href: "/settings", label: "Settings", icon: Settings },
         ]
       : []),

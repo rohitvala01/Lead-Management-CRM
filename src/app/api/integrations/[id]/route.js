@@ -24,6 +24,7 @@ export async function PATCH(request, { params }) {
     }
 
     if (body.name !== undefined) integration.name = body.name.trim();
+    if (body.platform !== undefined) integration.platform = body.platform.trim();
     if (body.source !== undefined) integration.source = body.source.trim();
     if (body.defaultStatus !== undefined)
       integration.defaultStatus = body.defaultStatus;
@@ -31,8 +32,17 @@ export async function PATCH(request, { params }) {
       integration.assignedTo = body.assignedTo || null;
     if (body.isActive !== undefined)
       integration.isActive = Boolean(body.isActive);
+    if (body.isConnected !== undefined)
+      integration.isConnected = Boolean(body.isConnected);
+    if (body.config !== undefined && typeof body.config === "object") {
+      integration.config = { ...(integration.config || {}), ...body.config };
+      integration.markModified("config");
+    }
     if (body.regenerateKey) {
       integration.apiKey = `crm_live_${crypto.randomBytes(20).toString("hex")}`;
+    }
+    if (body.regenerateVerifyToken) {
+      integration.verifyToken = `crm_vrf_${crypto.randomBytes(14).toString("hex")}`;
     }
 
     await integration.save();

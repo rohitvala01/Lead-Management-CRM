@@ -8,6 +8,10 @@ function generateApiKey() {
   return `crm_live_${crypto.randomBytes(20).toString("hex")}`;
 }
 
+function generateVerifyToken() {
+  return `crm_vrf_${crypto.randomBytes(14).toString("hex")}`;
+}
+
 export async function GET() {
   try {
     const authUser = await getAuthUser();
@@ -65,10 +69,57 @@ export async function POST(request) {
     }
 
     await connectDB();
+    const platform = body.platform?.trim() || "custom";
+
+    if (platform !== "custom") {
+      const existing = await Integration.findOne({ platform });
+      if (existing) {
+        existing.name = body.name.trim();
+        existing.source = body.source?.trim() || existing.source;
+        existing.defaultStatus = body.defaultStatus || existing.defaultStatus;
+        existing.assignedTo =
+          body.assignedTo !== undefined ? body.assignedTo || null : existing.assignedTo;
+        if (body.config && typeof body.config === "object") {
+          existing.config = { ...(existing.config || {}), ...body.config };
+        }
+        if (body.isConnected !== undefined) {
+          existing.isConnected = Boolean(body.isConnected);
+        }
+        if (!existing.verifyToken) {
+          existing.verifyToken = generateVerifyToken();
+        }
+        existing.isActive =
+          body.isActive !== undefined ? Boolean(body.isActive) : true;
+        await existing.save();
+
+        const populatedExisting = await Integration.findById(existing._id)
+          .populate("assignedTo", "name email role")
+          .lean();
+
+        return NextResponse.json({
+          integration: {
+            ...populatedExisting,
+            id: populatedExisting._id.toString(),
+            assignedTo: populatedExisting.assignedTo
+              ? {
+                  id: populatedExisting.assignedTo._id.toString(),
+                  name: populatedExisting.assignedTo.name,
+                  role: populatedExisting.assignedTo.role,
+                }
+              : null,
+          },
+        });
+      }
+    }
+
     const integration = await Integration.create({
       name: body.name.trim(),
+      platform,
       source: body.source?.trim() || "Website",
       apiKey: generateApiKey(),
+      verifyToken: generateVerifyToken(),
+      config: body.config && typeof body.config === "object" ? body.config : {},
+      isConnected: Boolean(body.isConnected),
       defaultStatus: body.defaultStatus || "new",
       assignedTo: body.assignedTo || null,
       isActive: true,

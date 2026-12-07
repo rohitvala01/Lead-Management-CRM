@@ -7,6 +7,12 @@ const IntegrationSchema = new mongoose.Schema(
       required: [true, "Integration name is required"],
       trim: true,
     },
+    platform: {
+      type: String,
+      trim: true,
+      default: "custom",
+      index: true,
+    },
     source: {
       type: String,
       required: [true, "Lead source is required"],
@@ -18,6 +24,18 @@ const IntegrationSchema = new mongoose.Schema(
       required: true,
       unique: true,
       index: true,
+    },
+    verifyToken: {
+      type: String,
+      default: "",
+    },
+    config: {
+      type: mongoose.Schema.Types.Mixed,
+      default: {},
+    },
+    isConnected: {
+      type: Boolean,
+      default: false,
     },
     defaultStatus: {
       type: String,
