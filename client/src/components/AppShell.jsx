@@ -112,11 +112,11 @@ export default function AppShell({ children }) {
       <div>
         <div className="flex flex-col gap-2.5 px-5 py-4 border-b border-slate-100">
           <CrmLogo className="h-10 self-start" autoDark />
-          {user?.companyName ? (
+          {settings?.businessName || user?.companyName ? (
             <div className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2 border border-slate-200/70">
               <div className="min-w-0">
                 <p className="truncate text-xs font-bold text-slate-900">
-                  {user.companyName}
+                  {settings?.businessName || user?.companyName}
                 </p>
                 <p className="truncate text-[11px] text-slate-500">
                   {settings?.industry || "Lead Management"}
