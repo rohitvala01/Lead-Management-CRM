@@ -297,16 +297,16 @@ export default function LandingPageClient() {
     : null;
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 overflow-x-hidden">
-      {/* Sticky Glass Navbar */}
-      <header
-        className={`sticky top-0 z-40 w-full transition-all duration-300 ${
-          scrolled
-            ? "border-b border-slate-800/80 bg-[#070B14]/90 shadow-lg shadow-black/20 backdrop-blur-xl"
-            : "border-b border-white/10 bg-[#070B14]/95 backdrop-blur-md"
-        }`}
-      >
-        <div className="flex w-full items-center justify-between px-4 py-3.5 sm:px-6 lg:px-10">
+    <div className="min-h-screen bg-slate-50 text-slate-900 overflow-x-clip">
+      {/* Floating Sticky Rounded Glass Navbar */}
+      <header className="fixed top-4 left-0 right-0 z-40 px-4 sm:px-6 lg:px-10 pointer-events-none">
+        <div
+          className={`pointer-events-auto flex w-full items-center justify-between rounded-full border px-4 py-2.5 sm:px-6 transition-all duration-300 ${
+            scrolled
+              ? "border-white/20 bg-[#070B14]/90 shadow-2xl shadow-black/50 backdrop-blur-xl"
+              : "border-white/15 bg-[#070B14]/75 shadow-lg shadow-black/30 backdrop-blur-lg"
+          }`}
+        >
           <Link href="/" className="group flex items-center gap-2.5">
             <CrmLogo className="h-9 w-9 rounded-xl shadow-md shadow-blue-950/40 transition-transform duration-300 group-hover:scale-105" />
             <div>
@@ -387,7 +387,7 @@ export default function LandingPageClient() {
       </header>
 
       {/* Dark Obsidian Animated Hero Section */}
-      <section className="relative overflow-hidden bg-[#070B14] pt-14 pb-20 text-white sm:pt-20 sm:pb-28">
+      <section className="relative overflow-hidden bg-[#070B14] pt-28 pb-20 text-white sm:pt-32 sm:pb-28">
         {/* Ambient Aurora & Dot Grid */}
         <div
           className="pointer-events-none absolute inset-0 opacity-25"
