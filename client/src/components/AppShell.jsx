@@ -110,16 +110,19 @@ export default function AppShell({ children }) {
   const SidebarContent = () => (
     <div className="flex h-full flex-col justify-between bg-white border-r border-slate-200">
       <div>
-        <div className="flex items-center gap-3 px-5 py-4 border-b border-slate-100">
-          <CrmLogo className="h-10" />
+        <div className="flex flex-col gap-2.5 px-5 py-4 border-b border-slate-100">
+          <CrmLogo className="h-10 self-start" />
           {user?.companyName ? (
-            <div className="min-w-0">
-              <h1 className="truncate text-sm font-bold text-slate-900">
-                {user.companyName}
-              </h1>
-              <p className="truncate text-[11px] text-slate-500">
-                {settings?.industry || "Lead Management"}
-              </p>
+            <div className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2 border border-slate-200/70">
+              <div className="min-w-0">
+                <p className="truncate text-xs font-bold text-slate-900">
+                  {user.companyName}
+                </p>
+                <p className="truncate text-[11px] text-slate-500">
+                  {settings?.industry || "Lead Management"}
+                </p>
+              </div>
+              <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" />
             </div>
           ) : null}
         </div>
@@ -202,12 +205,7 @@ export default function AppShell({ children }) {
       {/* Mobile Header */}
       <header className="sticky top-0 z-20 flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3 md:hidden">
         <div className="flex items-center gap-2.5">
-          <CrmLogo className="h-9" />
-          {user?.companyName ? (
-            <span className="text-sm font-bold text-slate-900">
-              {user.companyName}
-            </span>
-          ) : null}
+          <CrmLogo className="h-8" />
         </div>
         <div className="flex items-center gap-2">
           <button
