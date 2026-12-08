@@ -111,7 +111,7 @@ export default function AppShell({ children }) {
     <div className="flex h-full flex-col justify-between bg-white border-r border-slate-200">
       <div>
         <div className="flex flex-col gap-2.5 px-5 py-4 border-b border-slate-100">
-          <CrmLogo className="h-10 self-start" />
+          <CrmLogo className="h-10 self-start" autoDark />
           {user?.companyName ? (
             <div className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2 border border-slate-200/70">
               <div className="min-w-0">
@@ -205,7 +205,7 @@ export default function AppShell({ children }) {
       {/* Mobile Header */}
       <header className="sticky top-0 z-20 flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3 md:hidden">
         <div className="flex items-center gap-2.5">
-          <CrmLogo className="h-8" />
+          <CrmLogo className="h-8" autoDark />
         </div>
         <div className="flex items-center gap-2">
           <button

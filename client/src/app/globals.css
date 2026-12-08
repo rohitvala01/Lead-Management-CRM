@@ -392,3 +392,79 @@ html {
     animation: none !important;
   }
 }
+
+/* Auto-invert logo only inside dark-mode CRM shell */
+html.dark .crm-logo-auto {
+  filter: brightness(0) invert(1);
+}
+
+/* Protect Landing Page light sections from global html.dark overrides */
+html.dark .landing-page {
+  background-color: #f8fafc !important;
+  color: #0f172a !important;
+}
+
+html.dark .landing-page .bg-white {
+  background-color: #ffffff !important;
+}
+
+html.dark .landing-page .bg-white\/95 {
+  background-color: rgba(255, 255, 255, 0.95) !important;
+}
+
+html.dark .landing-page .bg-white\/92 {
+  background-color: rgba(255, 255, 255, 0.92) !important;
+}
+
+html.dark .landing-page .bg-slate-50 {
+  background-color: #f8fafc !important;
+}
+
+html.dark .landing-page .bg-slate-50\/80 {
+  background-color: rgba(248, 250, 252, 0.8) !important;
+}
+
+html.dark .landing-page .bg-slate-50\/60 {
+  background-color: rgba(248, 250, 252, 0.6) !important;
+}
+
+html.dark .landing-page .bg-slate-50\/40 {
+  background-color: rgba(248, 250, 252, 0.4) !important;
+}
+
+html.dark .landing-page .bg-slate-100 {
+  background-color: #f1f5f9 !important;
+}
+
+html.dark .landing-page .text-slate-900 {
+  color: #0f172a !important;
+}
+
+html.dark .landing-page .text-slate-800 {
+  color: #1e293b !important;
+}
+
+html.dark .landing-page .text-slate-700 {
+  color: #334155 !important;
+}
+
+html.dark .landing-page .text-slate-600 {
+  color: #475569 !important;
+}
+
+html.dark .landing-page .text-slate-500 {
+  color: #64748b !important;
+}
+
+html.dark .landing-page .border-slate-200,
+html.dark .landing-page .border-slate-200\/90,
+html.dark .landing-page .border-slate-200\/80 {
+  border-color: #e2e8f0 !important;
+}
+
+html.dark .landing-page input:not([type="color"]):not([type="checkbox"]),
+html.dark .landing-page textarea {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  border-color: #e2e8f0 !important;
+}

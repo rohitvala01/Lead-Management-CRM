@@ -297,7 +297,7 @@ export default function LandingPageClient() {
     : null;
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 overflow-x-clip">
+    <div className="landing-page min-h-screen bg-slate-50 text-slate-900 overflow-x-clip">
       {/* Floating Sticky Rounded Frosted-White Navbar */}
       <header className="fixed top-4 left-0 right-0 z-40 px-4 sm:px-6 lg:px-10 pointer-events-none">
         <div
