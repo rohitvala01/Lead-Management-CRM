@@ -23,57 +23,138 @@ import {
   Smartphone,
   Landmark,
   AlertCircle,
+  Quote,
+  Star,
+  Activity,
+  KeyRound,
+  FileCheck2,
+  Layers,
 } from "lucide-react";
 import CrmLogo from "@/components/CrmLogo";
 import { PRICING_PLANS, getPlanQuote } from "@/lib/pricingPlans";
+import {
+  CountUp,
+  FaqSection,
+  HeroLivePreview,
+  InteractiveShowcase,
+  Reveal,
+} from "@/components/LandingAnimations";
 
 const FEATURES = [
   {
     icon: Plug,
     title: "Multi-Platform Lead Capture",
     desc: "Auto-import leads in real time from Meta Lead Ads, Google Ads, LinkedIn, WhatsApp, Website forms, Zapier, and IndiaMART.",
-    color: "bg-indigo-50 text-indigo-600",
+    color: "bg-blue-50 text-blue-600 ring-1 ring-blue-100",
+    accent: "group-hover:border-blue-300",
   },
   {
     icon: Kanban,
     title: "Visual Kanban Pipeline",
     desc: "Drag-and-drop deals across custom stages from New to Won with instant status updates and priority tags.",
-    color: "bg-violet-50 text-violet-600",
+    color: "bg-cyan-50 text-cyan-600 ring-1 ring-cyan-100",
+    accent: "group-hover:border-cyan-300",
   },
   {
     icon: Zap,
     title: "Round-Robin Auto-Assign",
     desc: "Distribute incoming leads fairly across your active sales reps the second they arrive.",
-    color: "bg-amber-50 text-amber-600",
+    color: "bg-amber-50 text-amber-600 ring-1 ring-amber-100",
+    accent: "group-hover:border-amber-300",
   },
   {
     icon: CalendarDays,
     title: "Follow-Up Calendar & Alerts",
     desc: "Schedule calls and meetings with real-time browser & in-app notifications so no follow-up slips.",
-    color: "bg-emerald-50 text-emerald-600",
+    color: "bg-emerald-50 text-emerald-600 ring-1 ring-emerald-100",
+    accent: "group-hover:border-emerald-300",
   },
   {
     icon: LayoutDashboard,
     title: "Live Conversion Analytics",
     desc: "Track source ROI, win rates, pipeline velocity, and team leaderboard metrics in one dashboard.",
-    color: "bg-sky-50 text-sky-600",
+    color: "bg-indigo-50 text-indigo-600 ring-1 ring-indigo-100",
+    accent: "group-hover:border-indigo-300",
   },
   {
     icon: Users,
     title: "Role-Based Team Workspace",
     desc: "Granular Admin, Manager, Sales Agent, and Viewer permissions with full activity audit trails.",
-    color: "bg-rose-50 text-rose-600",
+    color: "bg-rose-50 text-rose-600 ring-1 ring-rose-100",
+    accent: "group-hover:border-rose-300",
   },
 ];
 
-const PLATFORMS = [
-  { name: "Meta Lead Ads", tag: "FB & IG" },
-  { name: "Google Ads", tag: "Search & YT" },
-  { name: "LinkedIn Ads", tag: "B2B Forms" },
-  { name: "WhatsApp Cloud", tag: "Instant Chat" },
-  { name: "Website Forms", tag: "HTML / React" },
-  { name: "Zapier & Make", tag: "5,000+ Apps" },
-  { name: "IndiaMART", tag: "B2B Portal" },
+const PLATFORMS_ROW_1 = [
+  { name: "Meta Lead Ads", tag: "FB & IG Instant Forms", dot: "bg-blue-500" },
+  { name: "Google Ads", tag: "Search & YouTube", dot: "bg-emerald-500" },
+  { name: "LinkedIn Ads", tag: "B2B Lead Gen", dot: "bg-sky-500" },
+  { name: "WhatsApp Cloud", tag: "Official API Chat", dot: "bg-green-500" },
+  { name: "Website Forms", tag: "HTML / React / Next", dot: "bg-indigo-500" },
+  { name: "Zapier & Make", tag: "5,000+ Connected Apps", dot: "bg-amber-500" },
+];
+
+const PLATFORMS_ROW_2 = [
+  { name: "IndiaMART", tag: "B2B Buyer Portal", dot: "bg-rose-500" },
+  { name: "Typeform", tag: "Conversational Forms", dot: "bg-violet-500" },
+  { name: "Webflow", tag: "Native Webhook Sync", dot: "bg-blue-400" },
+  { name: "Calendly", tag: "Booked Demo Events", dot: "bg-cyan-500" },
+  { name: "Custom REST API", tag: "JSON Webhook Payload", dot: "bg-slate-500" },
+  { name: "CSV Bulk Import", tag: "Instant Sheet Migration", dot: "bg-teal-500" },
+];
+
+const WORKFLOW_STEPS = [
+  {
+    step: "01",
+    title: "Connect Lead Channels",
+    desc: "Paste your unique UniversalCRM webhook into Meta, Google, IndiaMART, or your website form in under 3 minutes.",
+    icon: Plug,
+  },
+  {
+    step: "02",
+    title: "Auto-Assign in Real Time",
+    desc: "Incoming leads are deduplicated, tagged by source, and routed via Round-Robin to your next available rep.",
+    icon: Zap,
+  },
+  {
+    step: "03",
+    title: "Track & Follow Up",
+    desc: "Reps get instant alerts, log calls, schedule follow-ups on the calendar, and drag deals across Kanban stages.",
+    icon: CalendarDays,
+  },
+  {
+    step: "04",
+    title: "Close & Measure ROI",
+    desc: "Watch win rates climb with live conversion analytics showing exactly which ad campaigns generate revenue.",
+    icon: LayoutDashboard,
+  },
+];
+
+const TESTIMONIALS = [
+  {
+    quote:
+      "Before UniversalCRM, Meta leads sat in spreadsheets for hours. Now every lead is assigned in under 30 seconds and our demo-to-close rate jumped 38%.",
+    name: "Raghavendra Nair",
+    role: "VP of Sales, FinEdge Solutions",
+    metric: "+38% Win Rate",
+    initials: "RN",
+  },
+  {
+    quote:
+      "Having IndiaMART, WhatsApp Cloud, and Google Ads flowing into one Kanban board transformed our 18-person inside sales team overnight.",
+    name: "Meera Deshmukh",
+    role: "Head of Growth, BuildMart B2B",
+    metric: "4.2x Faster Response",
+    initials: "MD",
+  },
+  {
+    quote:
+      "The 2-hour live demo let our entire leadership team test role-based permissions and custom fields before we even pulled out a card.",
+    name: "Daniel Brooks",
+    role: "Founder, PeakScale Agency",
+    metric: "14,000+ Leads Tracked",
+    initials: "DB",
+  },
 ];
 
 export default function LandingPageClient() {
@@ -81,6 +162,7 @@ export default function LandingPageClient() {
   const [loggedInUser, setLoggedInUser] = useState(null);
   const [billingCycle, setBillingCycle] = useState("annual");
   const [copiedField, setCopiedField] = useState("");
+  const [scrolled, setScrolled] = useState(false);
 
   // Demo Modal State
   const [demoOpen, setDemoOpen] = useState(false);
@@ -121,6 +203,12 @@ export default function LandingPageClient() {
         if (d?.user) setLoggedInUser(d.user);
       })
       .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 18);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
   const copyText = (val, key) => {
@@ -209,31 +297,58 @@ export default function LandingPageClient() {
     : null;
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      {/* Navbar */}
-      <header className="sticky top-0 z-40 w-full border-b border-slate-200/80 bg-white/85 backdrop-blur-md">
+    <div className="min-h-screen bg-slate-50 text-slate-900 overflow-x-hidden">
+      {/* Sticky Glass Navbar */}
+      <header
+        className={`sticky top-0 z-40 w-full transition-all duration-300 ${
+          scrolled
+            ? "border-b border-slate-800/80 bg-[#070B14]/90 shadow-lg shadow-black/20 backdrop-blur-xl"
+            : "border-b border-white/10 bg-[#070B14]/95 backdrop-blur-md"
+        }`}
+      >
         <div className="flex w-full items-center justify-between px-4 py-3.5 sm:px-6 lg:px-10">
-          <Link href="/" className="flex items-center gap-2.5">
-            <CrmLogo className="h-9 w-9 rounded-xl shadow-xs" />
+          <Link href="/" className="group flex items-center gap-2.5">
+            <CrmLogo className="h-9 w-9 rounded-xl shadow-md shadow-blue-950/40 transition-transform duration-300 group-hover:scale-105" />
             <div>
-              <span className="text-base font-extrabold tracking-tight text-slate-900">
-                UniversalCRM
+              <span className="text-base font-extrabold tracking-tight text-white">
+                Universal<span className="text-cyan-400">CRM</span>
               </span>
             </div>
           </Link>
 
-          <nav className="hidden items-center gap-7 text-sm font-medium text-slate-600 md:flex">
-            <a href="#features" className="hover:text-indigo-600 transition-colors">
+          <nav className="hidden items-center gap-7 text-xs font-semibold text-slate-300 md:flex">
+            <a
+              href="#showcase"
+              className="hover:text-cyan-400 transition-colors"
+            >
+              Product
+            </a>
+            <a
+              href="#features"
+              className="hover:text-cyan-400 transition-colors"
+            >
               Features
             </a>
             <a
+              href="#workflow"
+              className="hover:text-cyan-400 transition-colors"
+            >
+              How It Works
+            </a>
+            <a
               href="#integrations"
-              className="hover:text-indigo-600 transition-colors"
+              className="hover:text-cyan-400 transition-colors"
             >
               Integrations
             </a>
-            <a href="#pricing" className="hover:text-indigo-600 transition-colors">
+            <a
+              href="#pricing"
+              className="hover:text-cyan-400 transition-colors"
+            >
               Pricing
+            </a>
+            <a href="#faq" className="hover:text-cyan-400 transition-colors">
+              FAQ
             </a>
           </nav>
 
@@ -241,7 +356,7 @@ export default function LandingPageClient() {
             {loggedInUser ? (
               <Link
                 href="/dashboard"
-                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-indigo-700"
+                className="btn-shine inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-500 px-4 py-2 text-xs font-bold text-white shadow-md shadow-blue-600/30 hover:brightness-110 transition-all"
               >
                 Go to Dashboard
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -250,7 +365,7 @@ export default function LandingPageClient() {
               <>
                 <Link
                   href="/login"
-                  className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  className="rounded-xl border border-white/15 bg-white/5 px-3.5 py-2 text-xs font-semibold text-slate-200 hover:bg-white/10 transition-colors"
                 >
                   Sign In
                 </Link>
@@ -261,7 +376,7 @@ export default function LandingPageClient() {
                     setDemoError("");
                     setDemoOpen(true);
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-indigo-700 cursor-pointer"
+                  className="btn-shine inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-500 px-4 py-2 text-xs font-bold text-white shadow-md shadow-blue-600/30 hover:brightness-110 transition-all cursor-pointer"
                 >
                   Book Live Demo
                 </button>
@@ -271,221 +386,393 @@ export default function LandingPageClient() {
         </div>
       </header>
 
-      {/* Hero Section */}
-      <section className="relative overflow-hidden bg-gradient-to-b from-white via-indigo-50/40 to-slate-50 pt-14 pb-20 sm:pt-20 sm:pb-24">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      {/* Dark Obsidian Animated Hero Section */}
+      <section className="relative overflow-hidden bg-[#070B14] pt-14 pb-20 text-white sm:pt-20 sm:pb-28">
+        {/* Ambient Aurora & Dot Grid */}
+        <div
+          className="pointer-events-none absolute inset-0 opacity-25"
+          style={{
+            backgroundImage:
+              "radial-gradient(rgba(148, 163, 184, 0.28) 1px, transparent 1px)",
+            backgroundSize: "26px 26px",
+          }}
+        />
+        <div className="animate-aurora pointer-events-none absolute -top-24 -left-24 h-96 w-96 rounded-full bg-blue-600/25 blur-3xl" />
+        <div
+          className="animate-aurora pointer-events-none absolute -bottom-24 right-0 h-[28rem] w-[28rem] rounded-full bg-cyan-500/20 blur-3xl"
+          style={{ animationDelay: "3s" }}
+        />
+
+        <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12">
             <div className="lg:col-span-6 space-y-6">
-              <h1 className="text-4xl font-extrabold tracking-tight text-slate-900 sm:text-5xl leading-[1.12]">
-                Capture Every Lead.{" "}
-                <span className="bg-gradient-to-r from-indigo-600 to-violet-600 bg-clip-text text-transparent">
-                  Close Deals Faster.
-                </span>
-              </h1>
+              <Reveal delay={80}>
+                <h1 className="text-4xl font-extrabold tracking-tight text-white sm:text-5xl lg:text-[3.4rem] leading-[1.08]">
+                  Capture Every Lead.{" "}
+                  <span className="animate-gradient-text bg-gradient-to-r from-blue-400 via-cyan-300 to-indigo-400 bg-clip-text text-transparent">
+                    Close Deals Faster.
+                  </span>
+                </h1>
+              </Reveal>
 
-              <p className="text-base leading-relaxed text-slate-600 sm:text-lg">
-                Connect Meta Lead Ads, Google Ads, LinkedIn, WhatsApp, Website
-                forms, and IndiaMART in minutes. Try a live timed demo workspace
-                instantly, or pick a plan to get your own CRM credentials right
-                away.
-              </p>
+              <Reveal delay={180}>
+                <p className="text-base leading-relaxed text-slate-300 sm:text-lg">
+                  Connect Meta Lead Ads, Google Ads, LinkedIn, WhatsApp Cloud,
+                  Website forms, and IndiaMART in minutes. Route leads via
+                  round-robin, manage visual Kanban pipelines, and launch a live
+                  2-hour sandbox workspace instantly.
+                </p>
+              </Reveal>
 
-              <div className="flex flex-wrap items-center gap-3.5 pt-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDemoResult(null);
-                    setDemoError("");
-                    setDemoOpen(true);
-                  }}
-                  className="inline-flex items-center gap-2 rounded-2xl bg-indigo-600 px-6 py-3.5 text-sm font-bold text-white shadow-lg shadow-indigo-600/25 hover:bg-indigo-700 transition-all cursor-pointer"
-                >
-                  Book Free Live Demo
-                  <ArrowRight className="h-4 w-4" />
-                </button>
-                <a
-                  href="#pricing"
-                  className="inline-flex items-center gap-2 rounded-2xl border border-slate-200 bg-white px-6 py-3.5 text-sm font-bold text-slate-700 shadow-xs hover:bg-slate-50 transition-all"
-                >
-                  View Pricing Plans
-                </a>
-              </div>
+              <Reveal delay={250}>
+                <div className="flex flex-wrap items-center gap-3.5 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDemoResult(null);
+                      setDemoError("");
+                      setDemoOpen(true);
+                    }}
+                    className="btn-shine inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-blue-600 via-blue-500 to-cyan-500 px-6 py-3.5 text-sm font-bold text-white shadow-xl shadow-blue-600/30 hover:brightness-110 hover:-translate-y-0.5 transition-all cursor-pointer"
+                  >
+                    Book Free Live Demo
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+                  <a
+                    href="#pricing"
+                    className="inline-flex items-center gap-2 rounded-2xl border border-white/15 bg-white/5 px-6 py-3.5 text-sm font-bold text-white backdrop-blur-sm hover:bg-white/10 hover:-translate-y-0.5 transition-all"
+                  >
+                    View Pricing Plans
+                  </a>
+                </div>
+              </Reveal>
 
-              <div className="flex flex-wrap items-center gap-5 pt-2 text-xs font-medium text-slate-500">
-                <span className="flex items-center gap-1.5">
-                  <Clock className="h-4 w-4 text-indigo-500" />
-                  Instant 2-Hour Demo Access
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <ShieldCheck className="h-4 w-4 text-emerald-500" />
-                  Auto-Provisioned Credentials
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <Plug className="h-4 w-4 text-violet-500" />
-                  7+ Ad &amp; Form Integrations
-                </span>
-              </div>
+              <Reveal delay={320}>
+                <div className="flex flex-wrap items-center gap-x-6 gap-y-2.5 pt-2 text-xs font-medium text-slate-400">
+                  <span className="flex items-center gap-1.5">
+                    <Clock className="h-4 w-4 text-cyan-400" />
+                    Instant 2-Hour Demo Access
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <ShieldCheck className="h-4 w-4 text-emerald-400" />
+                    Auto-Provisioned Credentials
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <Plug className="h-4 w-4 text-blue-400" />
+                    12+ Ad &amp; Form Integrations
+                  </span>
+                </div>
+              </Reveal>
             </div>
 
-            {/* Hero Preview Card */}
+            {/* Interactive Live Command Center Preview */}
             <div className="lg:col-span-6">
-              <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xl shadow-slate-200/60">
-                <div className="flex items-center justify-between border-b border-slate-100 pb-3.5">
-                  <div className="flex items-center gap-2">
-                    <span className="h-2.5 w-2.5 rounded-full bg-rose-400" />
-                    <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
-                    <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
-                    <span className="ml-2 text-xs font-semibold text-slate-500">
-                      UniversalCRM — Live Lead Stream
-                    </span>
-                  </div>
-                </div>
-
-                <div className="mt-4 grid grid-cols-3 gap-3">
-                  <div className="rounded-2xl bg-slate-50 p-3.5 border border-slate-100">
-                    <p className="text-[11px] font-medium text-slate-500">
-                      Leads Today
-                    </p>
-                    <p className="mt-1 text-xl font-extrabold text-slate-900">
-                      148
-                    </p>
-                    <p className="text-[11px] font-semibold text-emerald-600">
-                      +24% vs yesterday
-                    </p>
-                  </div>
-                  <div className="rounded-2xl bg-slate-50 p-3.5 border border-slate-100">
-                    <p className="text-[11px] font-medium text-slate-500">
-                      Avg Response
-                    </p>
-                    <p className="mt-1 text-xl font-extrabold text-slate-900">
-                      1m 12s
-                    </p>
-                    <p className="text-[11px] font-semibold text-indigo-600">
-                      Round-robin active
-                    </p>
-                  </div>
-                  <div className="rounded-2xl bg-slate-50 p-3.5 border border-slate-100">
-                    <p className="text-[11px] font-medium text-slate-500">
-                      Win Rate
-                    </p>
-                    <p className="mt-1 text-xl font-extrabold text-slate-900">
-                      34.2%
-                    </p>
-                    <p className="text-[11px] font-semibold text-violet-600">
-                      Pipeline healthy
-                    </p>
-                  </div>
-                </div>
-
-                <div className="mt-4 space-y-2.5">
-                  {[
-                    {
-                      name: "Aarav Mehta",
-                      source: "Meta Lead Ads",
-                      stage: "Qualified",
-                      badge: "bg-blue-50 text-blue-700",
-                    },
-                    {
-                      name: "Sarah Jenkins",
-                      source: "Google Ads",
-                      stage: "Proposal Sent",
-                      badge: "bg-amber-50 text-amber-700",
-                    },
-                    {
-                      name: "Rohan Kapoor",
-                      source: "WhatsApp Cloud",
-                      stage: "New Lead",
-                      badge: "bg-emerald-50 text-emerald-700",
-                    },
-                  ].map((row) => (
-                    <div
-                      key={row.name}
-                      className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50/70 px-3.5 py-2.5"
-                    >
-                      <div>
-                        <p className="text-xs font-bold text-slate-900">
-                          {row.name}
-                        </p>
-                        <p className="text-[11px] text-slate-500">
-                          Captured via {row.source}
-                        </p>
-                      </div>
-                      <span
-                        className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${row.badge}`}
-                      >
-                        {row.stage}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
+              <Reveal delay={200} direction="left">
+                <HeroLivePreview />
+              </Reveal>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Integrations Strip */}
+      {/* Dual-Row Infinite Marquee Integrations Strip */}
       <section
         id="integrations"
-        className="border-y border-slate-200 bg-white py-10"
+        className="border-b border-slate-200 bg-white py-12 overflow-hidden"
       >
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <p className="text-center text-xs font-bold uppercase tracking-wider text-slate-400">
-            Built-in Real-Time Lead Capture Integrations
+          <p className="text-center text-xs font-extrabold uppercase tracking-[0.18em] text-slate-400">
+            Built-In Real-Time Lead Capture Integrations
           </p>
-          <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
-            {PLATFORMS.map((p) => (
+        </div>
+
+        <div className="marquee-wrapper mt-7 space-y-3">
+          {/* Row 1 */}
+          <div className="animate-marquee gap-3">
+            {[...PLATFORMS_ROW_1, ...PLATFORMS_ROW_1].map((p, i) => (
               <div
-                key={p.name}
-                className="flex flex-col items-center justify-center rounded-2xl border border-slate-200/80 bg-slate-50/70 px-3 py-3.5 text-center"
+                key={`r1-${p.name}-${i}`}
+                className="flex min-w-[210px] items-center gap-3 rounded-2xl border border-slate-200/90 bg-slate-50/80 px-4 py-3 shadow-xs transition-all hover:border-blue-300 hover:bg-white hover:shadow-md"
               >
-                <span className="text-xs font-bold text-slate-900">
-                  {p.name}
-                </span>
-                <span className="mt-0.5 text-[11px] text-slate-500">
-                  {p.tag}
-                </span>
+                <span className={`h-2.5 w-2.5 rounded-full ${p.dot}`} />
+                <div>
+                  <p className="text-xs font-bold text-slate-900">{p.name}</p>
+                  <p className="text-[11px] text-slate-500">{p.tag}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Row 2 Reverse */}
+          <div className="animate-marquee-reverse gap-3">
+            {[...PLATFORMS_ROW_2, ...PLATFORMS_ROW_2].map((p, i) => (
+              <div
+                key={`r2-${p.name}-${i}`}
+                className="flex min-w-[210px] items-center gap-3 rounded-2xl border border-slate-200/90 bg-slate-50/80 px-4 py-3 shadow-xs transition-all hover:border-cyan-300 hover:bg-white hover:shadow-md"
+              >
+                <span className={`h-2.5 w-2.5 rounded-full ${p.dot}`} />
+                <div>
+                  <p className="text-xs font-bold text-slate-900">{p.name}</p>
+                  <p className="text-[11px] text-slate-500">{p.tag}</p>
+                </div>
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* Features Section */}
-      <section id="features" className="py-20">
+      {/* Animated Impact Metrics Bar */}
+      <section className="bg-slate-900 py-12 text-white">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="mx-auto max-w-2xl text-center">
-            <h2 className="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
-              Everything your sales team needs in one CRM
-            </h2>
-            <p className="mt-3 text-sm text-slate-600 sm:text-base">
-              Stop losing leads across spreadsheets, ad managers, and WhatsApp
-              chats.
-            </p>
+          <div className="grid grid-cols-2 gap-6 lg:grid-cols-4">
+            {[
+              {
+                label: "Faster Speed-to-Lead",
+                end: 10,
+                suffix: "x",
+                sub: "Instant webhook routing",
+              },
+              {
+                label: "Webhook Uptime SLA",
+                end: 99.9,
+                decimals: 1,
+                suffix: "%",
+                sub: "Zero dropped ad leads",
+              },
+              {
+                label: "Pipeline Velocity Lift",
+                end: 3.4,
+                decimals: 1,
+                suffix: "x",
+                sub: "Visual Kanban + Alerts",
+              },
+              {
+                label: "Daily Leads Captured",
+                end: 14500,
+                suffix: "+",
+                sub: "Across active workspaces",
+              },
+            ].map((stat, idx) => (
+              <Reveal key={stat.label} delay={idx * 80}>
+                <div className="rounded-2xl border border-white/10 bg-white/5 p-5 text-center backdrop-blur-sm transition-transform duration-300 hover:-translate-y-1">
+                  <p className="font-mono text-3xl font-extrabold text-cyan-400 sm:text-4xl">
+                    <CountUp
+                      end={stat.end}
+                      decimals={stat.decimals || 0}
+                      suffix={stat.suffix}
+                    />
+                  </p>
+                  <p className="mt-1.5 text-sm font-bold text-white">
+                    {stat.label}
+                  </p>
+                  <p className="mt-0.5 text-xs text-slate-400">{stat.sub}</p>
+                </div>
+              </Reveal>
+            ))}
           </div>
+        </div>
+      </section>
+
+      {/* Interactive Product Showcase */}
+      <section id="showcase" className="bg-slate-50 py-20">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <Reveal>
+            <div className="mx-auto max-w-2xl text-center">
+              <h2 className="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
+                Built for high-velocity sales teams
+              </h2>
+              <p className="mt-3 text-sm text-slate-600 sm:text-base">
+                Explore every module inside UniversalCRM—from instant webhook
+                ingestion to automated follow-up alerts.
+              </p>
+            </div>
+          </Reveal>
+
+          <InteractiveShowcase />
+        </div>
+      </section>
+
+      {/* Features Bento Grid */}
+      <section id="features" className="border-t border-slate-200 bg-white py-20">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <Reveal>
+            <div className="mx-auto max-w-2xl text-center">
+              <h2 className="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
+                Everything your sales team needs in one CRM
+              </h2>
+              <p className="mt-3 text-sm text-slate-600 sm:text-base">
+                Stop losing leads across spreadsheets, ad managers, and WhatsApp
+                chats.
+              </p>
+            </div>
+          </Reveal>
 
           <div className="mt-12 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {FEATURES.map((f) => {
+            {FEATURES.map((f, idx) => {
               const Icon = f.icon;
               return (
-                <div
-                  key={f.title}
-                  className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs transition-shadow hover:shadow-md"
-                >
+                <Reveal key={f.title} delay={idx * 70}>
                   <div
-                    className={`mb-4 flex h-11 w-11 items-center justify-center rounded-xl ${f.color}`}
+                    className={`group h-full rounded-2xl border border-slate-200 bg-slate-50/40 p-6 shadow-xs transition-all duration-300 hover:-translate-y-1.5 hover:bg-white hover:shadow-xl ${f.accent}`}
                   >
-                    <Icon className="h-5 w-5" />
+                    <div
+                      className={`mb-4 flex h-12 w-12 items-center justify-center rounded-xl transition-transform duration-300 group-hover:scale-110 ${f.color}`}
+                    >
+                      <Icon className="h-5 w-5" />
+                    </div>
+                    <h3 className="text-base font-bold text-slate-900">
+                      {f.title}
+                    </h3>
+                    <p className="mt-2 text-sm leading-relaxed text-slate-600">
+                      {f.desc}
+                    </p>
                   </div>
-                  <h3 className="text-base font-bold text-slate-900">
-                    {f.title}
-                  </h3>
-                  <p className="mt-2 text-sm leading-relaxed text-slate-600">
-                    {f.desc}
-                  </p>
-                </div>
+                </Reveal>
               );
             })}
+          </div>
+        </div>
+      </section>
+
+      {/* 4-Step Animated Workflow */}
+      <section
+        id="workflow"
+        className="border-t border-slate-200 bg-slate-50 py-20"
+      >
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <Reveal>
+            <div className="mx-auto max-w-2xl text-center">
+              <h2 className="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
+                From ad click to closed deal in 4 automated steps
+              </h2>
+            </div>
+          </Reveal>
+
+          <div className="relative mt-14 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
+            {WORKFLOW_STEPS.map((w, idx) => {
+              const Icon = w.icon;
+              return (
+                <Reveal key={w.step} delay={idx * 90}>
+                  <div className="relative h-full rounded-3xl border border-slate-200 bg-white p-6 shadow-xs transition-all duration-300 hover:-translate-y-1 hover:shadow-lg">
+                    <div className="flex items-center justify-between">
+                      <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-slate-900 text-cyan-400 shadow-sm">
+                        <Icon className="h-5 w-5" />
+                      </div>
+                      <span className="font-mono text-2xl font-extrabold text-slate-200">
+                        {w.step}
+                      </span>
+                    </div>
+                    <h3 className="mt-5 text-base font-extrabold text-slate-900">
+                      {w.title}
+                    </h3>
+                    <p className="mt-2 text-sm leading-relaxed text-slate-600">
+                      {w.desc}
+                    </p>
+                  </div>
+                </Reveal>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* Customer Stories & Social Proof */}
+      <section className="border-t border-slate-200 bg-white py-20">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <Reveal>
+            <div className="mx-auto max-w-2xl text-center">
+              <h2 className="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
+                Teams close more deals with UniversalCRM
+              </h2>
+            </div>
+          </Reveal>
+
+          <div className="mt-12 grid grid-cols-1 gap-6 lg:grid-cols-3">
+            {TESTIMONIALS.map((t, idx) => (
+              <Reveal key={t.name} delay={idx * 80}>
+                <div className="flex h-full flex-col justify-between rounded-3xl border border-slate-200 bg-slate-50/60 p-7 transition-all duration-300 hover:-translate-y-1 hover:bg-white hover:shadow-xl">
+                  <div>
+                    <div className="flex items-center gap-0.5 text-amber-400">
+                      {[...Array(5)].map((_, i) => (
+                        <Star key={i} className="h-4 w-4 fill-amber-400" />
+                      ))}
+                    </div>
+                    <Quote className="mt-5 h-6 w-6 text-blue-200" />
+                    <p className="mt-2 text-sm leading-relaxed text-slate-700">
+                      &ldquo;{t.quote}&rdquo;
+                    </p>
+                  </div>
+
+                  <div className="mt-6 flex items-center gap-3 border-t border-slate-200/80 pt-4">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-900 text-xs font-bold text-cyan-300">
+                      {t.initials}
+                    </div>
+                    <div>
+                      <p className="text-sm font-bold text-slate-900">
+                        {t.name}
+                      </p>
+                      <p className="text-xs text-slate-500">{t.role}</p>
+                    </div>
+                  </div>
+                </div>
+              </Reveal>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Enterprise Security Strip */}
+      <section className="bg-[#070B14] py-16 text-white">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
+            <div className="lg:col-span-5">
+              <Reveal>
+                <h2 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
+                  Built for multi-team governance &amp; data isolation
+                </h2>
+                <p className="mt-2.5 text-sm leading-relaxed text-slate-400">
+                  Every workspace is isolated with strict role-based access,
+                  encrypted credentials, and complete activity audit trails.
+                </p>
+              </Reveal>
+            </div>
+            <div className="lg:col-span-7 grid grid-cols-1 gap-4 sm:grid-cols-2">
+              {[
+                {
+                  icon: KeyRound,
+                  title: "JWT + HTTP-Only Sessions",
+                  desc: "Signed session tokens with instant role verification.",
+                },
+                {
+                  icon: Users,
+                  title: "Granular RBAC Permissions",
+                  desc: "Admin, Manager, Sales Agent & Viewer access levels.",
+                },
+                {
+                  icon: Activity,
+                  title: "Full Activity Audit Logs",
+                  desc: "Track every lead edit, stage change, and assignment.",
+                },
+                {
+                  icon: Layers,
+                  title: "Isolated Tenant Workspaces",
+                  desc: "Dedicated credentials & custom fields per organization.",
+                },
+              ].map((sec, idx) => {
+                const Icon = sec.icon;
+                return (
+                  <Reveal key={sec.title} delay={idx * 70}>
+                    <div className="rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-sm transition-colors hover:border-cyan-400/30">
+                      <Icon className="h-5 w-5 text-cyan-400" />
+                      <h3 className="mt-2.5 text-sm font-bold text-white">
+                        {sec.title}
+                      </h3>
+                      <p className="mt-1 text-xs text-slate-400">{sec.desc}</p>
+                    </div>
+                  </Reveal>
+                );
+              })}
+            </div>
           </div>
         </div>
       </section>
@@ -496,154 +783,228 @@ export default function LandingPageClient() {
         className="border-t border-slate-200 bg-white py-20"
       >
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="mx-auto max-w-2xl text-center">
-            <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-700">
-              Simple, Transparent Pricing
-            </span>
-            <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
-              Choose the plan that fits your team
-            </h2>
-            <p className="mt-3 text-sm text-slate-600 sm:text-base">
-              Purchase a plan and receive your dedicated Admin ID &amp; Password
-              credentials immediately after payment.
-            </p>
+          <Reveal>
+            <div className="mx-auto max-w-2xl text-center">
+              <h2 className="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
+                Choose the plan that fits your team
+              </h2>
+              <p className="mt-3 text-sm text-slate-600 sm:text-base">
+                Purchase a plan and receive your dedicated Admin ID &amp;
+                Password credentials immediately after payment.
+              </p>
 
-            {/* Billing Cycle Toggle */}
-            <div className="mt-7 inline-flex items-center gap-1 rounded-2xl border border-slate-200 bg-slate-100 p-1">
-              <button
-                type="button"
-                onClick={() => setBillingCycle("monthly")}
-                className={`rounded-xl px-4 py-2 text-xs font-bold transition-all cursor-pointer ${
-                  billingCycle === "monthly"
-                    ? "bg-white text-slate-900 shadow-xs"
-                    : "text-slate-500 hover:text-slate-800"
-                }`}
-              >
-                Monthly
-              </button>
-              <button
-                type="button"
-                onClick={() => setBillingCycle("annual")}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition-all cursor-pointer ${
-                  billingCycle === "annual"
-                    ? "bg-white text-slate-900 shadow-xs"
-                    : "text-slate-500 hover:text-slate-800"
-                }`}
-              >
-                Annual
-                <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-extrabold text-emerald-700">
-                  Save 20%
-                </span>
-              </button>
+              {/* Billing Cycle Toggle */}
+              <div className="mt-7 inline-flex items-center gap-1 rounded-2xl border border-slate-200 bg-slate-100 p-1">
+                <button
+                  type="button"
+                  onClick={() => setBillingCycle("monthly")}
+                  className={`rounded-xl px-4 py-2 text-xs font-bold transition-all cursor-pointer ${
+                    billingCycle === "monthly"
+                      ? "bg-white text-slate-900 shadow-xs"
+                      : "text-slate-500 hover:text-slate-800"
+                  }`}
+                >
+                  Monthly
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBillingCycle("annual")}
+                  className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition-all cursor-pointer ${
+                    billingCycle === "annual"
+                      ? "bg-white text-slate-900 shadow-xs"
+                      : "text-slate-500 hover:text-slate-800"
+                  }`}
+                >
+                  Annual
+                  <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-extrabold text-emerald-700">
+                    Save 20%
+                  </span>
+                </button>
+              </div>
             </div>
-          </div>
+          </Reveal>
 
           <div className="mt-12 grid grid-cols-1 gap-6 lg:grid-cols-3">
-            {PRICING_PLANS.map((plan) => {
+            {PRICING_PLANS.map((plan, idx) => {
               const price =
                 billingCycle === "annual"
                   ? plan.annualPrice
                   : plan.monthlyPrice;
               return (
-                <div
-                  key={plan.id}
-                  className={`relative flex flex-col justify-between rounded-3xl border p-7 transition-all ${
-                    plan.highlighted
-                      ? "border-indigo-600 bg-indigo-50/30 shadow-xl shadow-indigo-100"
-                      : "border-slate-200 bg-white shadow-xs"
-                  }`}
-                >
-                  {plan.badge && (
-                    <span
-                      className={`absolute -top-3 right-6 rounded-full px-3 py-1 text-[11px] font-bold ${
-                        plan.highlighted
-                          ? "bg-indigo-600 text-white"
-                          : "bg-slate-900 text-white"
-                      }`}
-                    >
-                      {plan.badge}
-                    </span>
-                  )}
-
-                  <div>
-                    <h3 className="text-lg font-extrabold text-slate-900">
-                      {plan.name}
-                    </h3>
-                    <p className="mt-1.5 text-xs leading-relaxed text-slate-500">
-                      {plan.tagline}
-                    </p>
-
-                    <div className="mt-6 flex items-baseline gap-1.5">
-                      <span className="text-4xl font-extrabold text-slate-900">
-                        ${price}
-                      </span>
-                      <span className="text-xs font-medium text-slate-500">
-                        / month
-                        {billingCycle === "annual"
-                          ? ` (billed $${price * 12}/yr)`
-                          : ""}
-                      </span>
-                    </div>
-
-                    <ul className="mt-6 space-y-3 border-t border-slate-200/80 pt-6">
-                      {plan.features.map((feat) => (
-                        <li
-                          key={feat}
-                          className="flex items-start gap-2.5 text-xs font-medium text-slate-700"
-                        >
-                          <Check className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600" />
-                          <span>{feat}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCheckoutResult(null);
-                      setCheckoutError("");
-                      setCheckoutPlanId(plan.id);
-                    }}
-                    className={`mt-8 flex w-full items-center justify-center gap-2 rounded-2xl px-4 py-3 text-sm font-bold transition-all cursor-pointer ${
+                <Reveal key={plan.id} delay={idx * 80}>
+                  <div
+                    className={`relative flex h-full flex-col justify-between rounded-3xl border p-7 transition-all duration-300 hover:-translate-y-1.5 ${
                       plan.highlighted
-                        ? "bg-indigo-600 text-white shadow-md shadow-indigo-600/25 hover:bg-indigo-700"
-                        : "bg-slate-900 text-white hover:bg-slate-800"
+                        ? "border-blue-600 bg-gradient-to-b from-blue-50/50 to-white shadow-xl shadow-blue-950/10"
+                        : "border-slate-200 bg-white shadow-xs hover:shadow-lg"
                     }`}
                   >
-                    {plan.cta}
-                    <ArrowRight className="h-4 w-4" />
-                  </button>
-                </div>
+                    {plan.badge && (
+                      <span
+                        className={`absolute -top-3 right-6 rounded-full px-3 py-1 text-[11px] font-bold ${
+                          plan.highlighted
+                            ? "bg-gradient-to-r from-blue-600 to-cyan-500 text-white shadow-sm"
+                            : "bg-slate-900 text-white"
+                        }`}
+                      >
+                        {plan.badge}
+                      </span>
+                    )}
+
+                    <div>
+                      <h3 className="text-lg font-extrabold text-slate-900">
+                        {plan.name}
+                      </h3>
+                      <p className="mt-1.5 text-xs leading-relaxed text-slate-500">
+                        {plan.tagline}
+                      </p>
+
+                      <div className="mt-6 flex items-baseline gap-1.5">
+                        <span className="font-mono text-4xl font-extrabold text-slate-900">
+                          ${price}
+                        </span>
+                        <span className="text-xs font-medium text-slate-500">
+                          / month
+                          {billingCycle === "annual"
+                            ? ` (billed $${price * 12}/yr)`
+                            : ""}
+                        </span>
+                      </div>
+
+                      <ul className="mt-6 space-y-3 border-t border-slate-200/80 pt-6">
+                        {plan.features.map((feat) => (
+                          <li
+                            key={feat}
+                            className="flex items-start gap-2.5 text-xs font-medium text-slate-700"
+                          >
+                            <Check className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" />
+                            <span>{feat}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCheckoutResult(null);
+                        setCheckoutError("");
+                        setCheckoutPlanId(plan.id);
+                      }}
+                      className={`btn-shine mt-8 flex w-full items-center justify-center gap-2 rounded-2xl px-4 py-3 text-sm font-bold transition-all cursor-pointer ${
+                        plan.highlighted
+                          ? "bg-gradient-to-r from-blue-600 to-cyan-500 text-white shadow-md shadow-blue-600/25 hover:brightness-110"
+                          : "bg-slate-900 text-white hover:bg-slate-800"
+                      }`}
+                    >
+                      {plan.cta}
+                      <ArrowRight className="h-4 w-4" />
+                    </button>
+                  </div>
+                </Reveal>
               );
             })}
           </div>
         </div>
       </section>
 
+      {/* FAQ Section */}
+      <section id="faq" className="border-t border-slate-200 bg-slate-50 py-20">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <Reveal>
+            <div className="mx-auto max-w-2xl text-center">
+              <h2 className="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
+                Got questions? We have answers.
+              </h2>
+            </div>
+          </Reveal>
+
+          <FaqSection />
+        </div>
+      </section>
+
+      {/* Final High-Converting CTA Banner */}
+      <section className="bg-[#070B14] py-20 text-white">
+        <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
+          <Reveal>
+            <div className="relative overflow-hidden rounded-3xl border border-cyan-400/25 bg-gradient-to-br from-slate-900 via-[#0B1426] to-slate-900 p-8 text-center shadow-2xl sm:p-14">
+              <div className="pointer-events-none absolute -top-20 left-1/2 h-56 w-56 -translate-x-1/2 rounded-full bg-cyan-500/20 blur-3xl" />
+              <div className="relative flex justify-center mb-5">
+                <CrmLogo className="h-14 w-14 rounded-2xl shadow-xl shadow-blue-950/60" />
+              </div>
+              <h2 className="relative text-3xl font-extrabold tracking-tight sm:text-4xl">
+                Ready to capture every lead automatically?
+              </h2>
+              <p className="relative mx-auto mt-3 max-w-xl text-sm text-slate-300 sm:text-base">
+                Launch an instant 2-hour live demo workspace with zero setup, or
+                pick a plan to get your dedicated UniversalCRM credentials now.
+              </p>
+              <div className="relative mt-8 flex flex-wrap items-center justify-center gap-3.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDemoResult(null);
+                    setDemoError("");
+                    setDemoOpen(true);
+                  }}
+                  className="btn-shine inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-blue-600 to-cyan-500 px-7 py-3.5 text-sm font-bold text-white shadow-xl shadow-blue-600/30 hover:brightness-110 transition-all cursor-pointer"
+                >
+                  Start Instant 2-Hour Demo
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+                <a
+                  href="#pricing"
+                  className="inline-flex items-center gap-2 rounded-2xl border border-white/15 bg-white/5 px-7 py-3.5 text-sm font-bold text-white hover:bg-white/10 transition-all"
+                >
+                  Compare Plans
+                </a>
+              </div>
+            </div>
+          </Reveal>
+        </div>
+      </section>
+
       {/* Footer */}
-      <footer className="border-t border-slate-200 bg-slate-50 py-10">
-        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-4 text-xs text-slate-500 sm:flex-row sm:px-6 lg:px-8">
-          <div className="flex items-center gap-2">
-            <CrmLogo className="h-6 w-6 rounded-lg" />
-            <span className="font-bold text-slate-800">UniversalCRM</span>
-            <span>© {new Date().getFullYear()} All rights reserved.</span>
+      <footer className="border-t border-slate-800 bg-[#050810] py-12 text-slate-400">
+        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-6 px-4 text-xs sm:flex-row sm:px-6 lg:px-8">
+          <div className="flex items-center gap-3">
+            <CrmLogo className="h-8 w-8 rounded-xl" />
+            <div>
+              <span className="text-sm font-extrabold text-white">
+                Universal<span className="text-cyan-400">CRM</span>
+              </span>
+              <p className="text-[11px] text-slate-500">
+                © {new Date().getFullYear()} UniversalCRM. All rights reserved.
+              </p>
+            </div>
           </div>
-          <div className="flex items-center gap-5">
+          <div className="flex flex-wrap items-center gap-6 font-medium">
+            <a href="#showcase" className="hover:text-cyan-400 transition-colors">
+              Product
+            </a>
+            <a href="#features" className="hover:text-cyan-400 transition-colors">
+              Features
+            </a>
+            <a
+              href="#integrations"
+              className="hover:text-cyan-400 transition-colors"
+            >
+              Integrations
+            </a>
             <button
               type="button"
               onClick={() => {
                 setDemoResult(null);
                 setDemoOpen(true);
               }}
-              className="hover:text-indigo-600 cursor-pointer"
+              className="hover:text-cyan-400 transition-colors cursor-pointer"
             >
               Book Demo
             </button>
-            <a href="#pricing" className="hover:text-indigo-600">
+            <a href="#pricing" className="hover:text-cyan-400 transition-colors">
               Pricing
             </a>
-            <Link href="/login" className="hover:text-indigo-600">
+            <Link href="/login" className="hover:text-cyan-400 transition-colors">
               Sign In
             </Link>
           </div>

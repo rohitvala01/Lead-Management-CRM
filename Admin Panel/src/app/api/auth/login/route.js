@@ -5,12 +5,12 @@ export async function POST(request) {
   try {
     const { email, password } = await request.json();
     const expectedEmail = (
-      process.env.SUPER_ADMIN_EMAIL || "superadmin@universalcrm.com"
+      process.env.SUPER_ADMIN_EMAIL || "admin@gmail.com"
     )
       .toLowerCase()
       .trim();
     const expectedPassword =
-      process.env.SUPER_ADMIN_PASSWORD || "SuperAdmin@2026";
+      process.env.SUPER_ADMIN_PASSWORD || "Admin@123";
 
     if (
       (email || "").toLowerCase().trim() !== expectedEmail ||

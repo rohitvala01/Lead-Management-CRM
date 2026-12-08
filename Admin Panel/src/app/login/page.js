@@ -6,7 +6,7 @@ import { ShieldCheck, Mail, Lock, ArrowRight, AlertCircle } from "lucide-react";
 
 export default function AdminLoginPage() {
   const router = useRouter();
-  const [email, setEmail] = useState("superadmin@universalcrm.com");
+  const [email, setEmail] = useState("admin@gmail.com");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -39,9 +39,11 @@ export default function AdminLoginPage() {
     <div className="flex min-h-screen items-center justify-center bg-slate-950 px-4 py-12">
       <div className="w-full max-w-md rounded-3xl border border-slate-800 bg-slate-900 p-8 shadow-2xl">
         <div className="mb-6 flex flex-col items-center text-center">
-          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-600 text-white shadow-lg shadow-indigo-600/30">
-            <ShieldCheck className="h-6 w-6" />
-          </div>
+          <img
+            src="/brand-logo.png"
+            alt="UniversalCRM Logo"
+            className="mb-3 h-14 w-14 rounded-2xl object-cover shadow-lg shadow-blue-950/40 ring-1 ring-white/15"
+          />
           <h1 className="text-xl font-extrabold text-white">
             UniversalCRM Super Admin
           </h1>
@@ -104,9 +106,9 @@ export default function AdminLoginPage() {
         <div className="mt-5 rounded-xl border border-slate-800 bg-slate-950/60 px-3.5 py-2.5 text-[11px] text-slate-400">
           Default local credentials:{" "}
           <span className="font-mono text-slate-200">
-            superadmin@universalcrm.com
+            admin@gmail.com
           </span>{" "}
-          / <span className="font-mono text-slate-200">SuperAdmin@2026</span>
+          / <span className="font-mono text-slate-200">Admin@123</span>
         </div>
       </div>
     </div>

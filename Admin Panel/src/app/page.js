@@ -296,9 +296,11 @@ export default function SuperAdminDashboard() {
       <aside className="w-full md:w-64 md:fixed md:inset-y-0 bg-slate-950 text-slate-200 flex flex-col justify-between border-r border-slate-800">
         <div>
           <div className="flex items-center gap-3 px-5 py-5 border-b border-slate-800">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-600 text-white">
-              <ShieldCheck className="h-5 w-5" />
-            </div>
+            <img
+              src="/brand-logo.png"
+              alt="UniversalCRM Logo"
+              className="h-10 w-10 rounded-xl object-cover ring-1 ring-white/15 shrink-0"
+            />
             <div>
               <h1 className="text-sm font-extrabold text-white">
                 UniversalCRM

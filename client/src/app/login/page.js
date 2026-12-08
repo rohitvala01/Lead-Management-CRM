@@ -8,7 +8,6 @@ import CrmLogo from "@/components/CrmLogo";
 
 export default function LoginPage() {
   const router = useRouter();
-  const [checking, setChecking] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
@@ -37,16 +36,23 @@ export default function LoginPage() {
       }
     }
 
-    fetch("/api/auth/me")
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 3000);
+
+    fetch("/api/auth/me", { signal: controller.signal })
       .then((res) => res.json())
       .then((data) => {
-        if (data.user) {
+        if (data?.user) {
           router.push("/dashboard");
-          return;
         }
       })
       .catch(() => {})
-      .finally(() => setChecking(false));
+      .finally(() => clearTimeout(timeoutId));
+
+    return () => {
+      clearTimeout(timeoutId);
+      controller.abort();
+    };
   }, [router]);
 
   const handleSubmit = async (e) => {
@@ -75,14 +81,6 @@ export default function LoginPage() {
       setSubmitting(false);
     }
   };
-
-  if (checking) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50">
-        <div className="h-8 w-8 animate-spin rounded-full border-4 border-indigo-600 border-t-transparent" />
-      </div>
-    );
-  }
 
   return (
     <div className="flex min-h-screen flex-col justify-center bg-gradient-to-br from-slate-50 via-indigo-50/40 to-slate-100 px-4 py-12 sm:px-6 lg:px-8">
