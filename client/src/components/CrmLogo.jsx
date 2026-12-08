@@ -1,9 +1,11 @@
-export default function CrmLogo({ className = "h-10 w-10 rounded-xl" }) {
+export default function CrmLogo({ className = "h-11", light = false }) {
   return (
     <img
-      src="/brand-logo.png"
-      alt="UniversalCRM Logo"
-      className={`${className} shrink-0 object-cover ring-1 ring-white/15`}
+      src="/logo.png"
+      alt="ZOKEP — Capture. Convert. Close"
+      className={`${className} w-auto object-contain shrink-0 ${
+        light ? "brightness-0 invert" : ""
+      }`}
     />
   );
 }

@@ -56,7 +56,7 @@ export async function ensureDefaultSettings(workspaceId = null, businessName = "
       key,
       workspaceId: workspaceId || null,
       businessName:
-        businessName || process.env.NEXT_PUBLIC_APP_NAME || "UniversalCRM",
+        businessName || process.env.NEXT_PUBLIC_APP_NAME || "ZOKEP",
       industry: "General Business",
       statuses: DEFAULT_STATUSES,
       sources: DEFAULT_SOURCES,

@@ -1,7 +1,7 @@
 import "./globals.css";
 
 export const metadata = {
-  title: "UniversalCRM — Super Admin Panel",
+  title: "ZOKEP — Super Admin Panel",
   description: "Manage CRM users, demo enquiries, and subscription payments",
 };
 

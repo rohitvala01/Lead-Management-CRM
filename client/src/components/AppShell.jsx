@@ -110,16 +110,18 @@ export default function AppShell({ children }) {
   const SidebarContent = () => (
     <div className="flex h-full flex-col justify-between bg-white border-r border-slate-200">
       <div>
-        <div className="flex items-center gap-3 px-5 py-5 border-b border-slate-100">
-          <CrmLogo className="h-10 w-10 shadow-sm rounded-xl" />
-          <div className="min-w-0">
-            <h1 className="truncate text-base font-bold text-slate-900">
-              {user?.companyName || settings?.businessName || "UniversalCRM"}
-            </h1>
-            <p className="truncate text-xs text-slate-500">
-              {settings?.industry || "Lead Management"}
-            </p>
-          </div>
+        <div className="flex items-center gap-3 px-5 py-4 border-b border-slate-100">
+          <CrmLogo className="h-10" />
+          {user?.companyName ? (
+            <div className="min-w-0">
+              <h1 className="truncate text-sm font-bold text-slate-900">
+                {user.companyName}
+              </h1>
+              <p className="truncate text-[11px] text-slate-500">
+                {settings?.industry || "Lead Management"}
+              </p>
+            </div>
+          ) : null}
         </div>
 
         <nav className="space-y-1 px-3 py-4">
@@ -200,10 +202,12 @@ export default function AppShell({ children }) {
       {/* Mobile Header */}
       <header className="sticky top-0 z-20 flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3 md:hidden">
         <div className="flex items-center gap-2.5">
-          <CrmLogo className="h-8 w-8 rounded-lg" />
-          <span className="text-sm font-bold text-slate-900">
-            {user?.companyName || settings?.businessName || "UniversalCRM"}
-          </span>
+          <CrmLogo className="h-9" />
+          {user?.companyName ? (
+            <span className="text-sm font-bold text-slate-900">
+              {user.companyName}
+            </span>
+          ) : null}
         </div>
         <div className="flex items-center gap-2">
           <button

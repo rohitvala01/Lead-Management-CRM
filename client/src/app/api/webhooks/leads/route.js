@@ -16,7 +16,7 @@ export async function GET(request) {
   }
   return NextResponse.json({
     ok: true,
-    message: "UniversalCRM Lead Webhook Endpoint Ready",
+    message: "ZOKEP Lead Webhook Endpoint Ready",
   });
 }
 

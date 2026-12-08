@@ -40,12 +40,12 @@ export default function AdminLoginPage() {
       <div className="w-full max-w-md rounded-3xl border border-slate-800 bg-slate-900 p-8 shadow-2xl">
         <div className="mb-6 flex flex-col items-center text-center">
           <img
-            src="/brand-logo.png"
-            alt="UniversalCRM Logo"
-            className="mb-3 h-14 w-14 rounded-2xl object-cover shadow-lg shadow-blue-950/40 ring-1 ring-white/15"
+            src="/logo.png"
+            alt="ZOKEP — Capture. Convert. Close"
+            className="mb-3 h-14 w-auto object-contain brightness-0 invert"
           />
           <h1 className="text-xl font-extrabold text-white">
-            UniversalCRM Super Admin
+            ZOKEP Super Admin
           </h1>
           <p className="mt-1 text-xs text-slate-400">
             Manage users, demo enquiries, and subscription payments

@@ -15,9 +15,9 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata = {
-  title: "UniversalCRM — Lead Management Platform",
+  title: "ZOKEP — Capture. Convert. Close | Lead Management CRM",
   description:
-    "Universal Lead Management CRM with status pipelines, role-based assignment, and custom fields.",
+    "ZOKEP Lead Management CRM with status pipelines, role-based assignment, and custom fields.",
 };
 
 export default function RootLayout({ children }) {

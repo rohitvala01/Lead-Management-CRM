@@ -111,10 +111,10 @@ export default function LoginPage() {
         <div className="w-full max-w-md animate-lead-in">
           <div className="mb-7 flex flex-col items-center text-center">
             <Link href="/" className="group inline-flex flex-col items-center">
-              <CrmLogo className="mb-3 h-14 w-14 rounded-2xl shadow-xl shadow-blue-950/60 transition-transform duration-300 group-hover:scale-105" />
-              <span className="text-xl font-extrabold tracking-tight text-white">
-                Universal<span className="text-cyan-400">CRM</span>
-              </span>
+              <CrmLogo
+                className="h-14 transition-transform duration-300 group-hover:scale-105"
+                light
+              />
             </Link>
           </div>
 

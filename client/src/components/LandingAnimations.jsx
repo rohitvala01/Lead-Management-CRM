@@ -212,7 +212,7 @@ export function HeroLivePreview() {
             <span className="h-2.5 w-2.5 rounded-full bg-amber-400/90" />
             <span className="h-2.5 w-2.5 rounded-full bg-emerald-400/90" />
             <span className="ml-2 text-xs font-semibold text-slate-300">
-              UniversalCRM — Command Center
+              ZOKEP — Command Center
             </span>
           </div>
 
@@ -407,7 +407,7 @@ const SHOWCASE_TABS = [
     label: "Omnichannel Capture",
     icon: Plug,
     headline: "Every ad, form, and WhatsApp inquiry lands in one clean inbox.",
-    desc: "Stop exporting CSVs from Meta Lead Ads or missing IndiaMART buyer alerts. UniversalCRM ingests webhook payloads in under 300ms, deduplicates contacts, and enriches company metadata automatically.",
+    desc: "Stop exporting CSVs from Meta Lead Ads or missing IndiaMART buyer alerts. ZOKEP ingests webhook payloads in under 300ms, deduplicates contacts, and enriches company metadata automatically.",
     bullets: [
       "Zero-code webhooks for Meta, Google, LinkedIn & IndiaMART",
       "Automatic duplicate detection by phone & email",
@@ -628,7 +628,7 @@ const FAQS = [
   },
   {
     q: "What happens when I book a Live Demo?",
-    a: "You get instant, auto-provisioned Admin credentials for a live UniversalCRM sandbox pre-loaded with sample leads and pipelines. Your demo workspace stays active for 2 hours so your team can test everything hands-on.",
+    a: "You get instant, auto-provisioned Admin credentials for a live ZOKEP sandbox pre-loaded with sample leads and pipelines. Your demo workspace stays active for 2 hours so your team can test everything hands-on.",
   },
   {
     q: "Do I get my CRM credentials immediately after purchasing a plan?",

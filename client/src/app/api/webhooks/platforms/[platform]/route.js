@@ -183,7 +183,7 @@ export async function GET(request, { params }) {
   return NextResponse.json({
     ok: true,
     platform,
-    message: `UniversalCRM ${platform} webhook endpoint ready`,
+    message: `ZOKEP ${platform} webhook endpoint ready`,
   });
 }
 

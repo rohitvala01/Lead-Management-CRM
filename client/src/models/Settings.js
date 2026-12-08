@@ -45,7 +45,7 @@ const SettingsSchema = new mongoose.Schema(
     },
     businessName: {
       type: String,
-      default: "Universal CRM",
+      default: "ZOKEP",
       trim: true,
     },
     industry: {
