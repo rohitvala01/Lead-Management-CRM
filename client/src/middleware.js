@@ -14,6 +14,34 @@ const PROTECTED_PATHS = [
 export async function middleware(request) {
   const { pathname } = request.nextUrl;
 
+  if (pathname === "/admin" || pathname.startsWith("/admin/")) {
+    if (pathname === "/admin/login") {
+      return NextResponse.next();
+    }
+    const adminToken = request.cookies.get("super_admin_token")?.value;
+    if (!adminToken) {
+      return NextResponse.redirect(new URL("/admin/login", request.url));
+    }
+    try {
+      const secret =
+        process.env.ADMIN_JWT_SECRET ||
+        process.env.JWT_SECRET ||
+        "super-secret-admin-panel-jwt-key-2026";
+      const { payload } = await jwtVerify(
+        adminToken,
+        new TextEncoder().encode(secret)
+      );
+      if (!payload?.isSuperAdmin) {
+        return NextResponse.redirect(
+          new URL("/admin/login", request.url)
+        );
+      }
+      return NextResponse.next();
+    } catch {
+      return NextResponse.redirect(new URL("/admin/login", request.url));
+    }
+  }
+
   const isProtected = PROTECTED_PATHS.some(
     (p) => pathname === p || pathname.startsWith(`${p}/`)
   );
@@ -40,6 +68,7 @@ export async function middleware(request) {
 
 export const config = {
   matcher: [
+    "/admin/:path*",
     "/dashboard/:path*",
     "/leads/:path*",
     "/kanban/:path*",

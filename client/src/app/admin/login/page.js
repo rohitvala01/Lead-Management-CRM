@@ -1,10 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ShieldCheck, Mail, Lock, ArrowRight, AlertCircle } from "lucide-react";
+import { Mail, Lock, ArrowRight, AlertCircle } from "lucide-react";
+import CrmLogo from "@/components/CrmLogo";
 
-export default function AdminLoginPage() {
+export default function SuperAdminLoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("admin@gmail.com");
   const [password, setPassword] = useState("");
@@ -16,7 +18,7 @@ export default function AdminLoginPage() {
     setError("");
     setLoading(true);
     try {
-      const res = await fetch("/api/auth/login", {
+      const res = await fetch("/api/super-admin/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password }),
@@ -26,7 +28,7 @@ export default function AdminLoginPage() {
         setError(data.error || "Invalid credentials");
         return;
       }
-      router.push("/");
+      router.push("/admin");
       router.refresh();
     } catch {
       setError("Network error. Please try again.");
@@ -36,14 +38,10 @@ export default function AdminLoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-950 px-4 py-12">
+    <div className="flex min-h-screen items-center justify-center bg-[#070B14] px-4 py-12">
       <div className="w-full max-w-md rounded-3xl border border-slate-800 bg-slate-900 p-8 shadow-2xl">
         <div className="mb-6 flex flex-col items-center text-center">
-          <img
-            src="/logo.png"
-            alt="ZOKEP — Capture. Convert. Close"
-            className="mb-3 h-14 w-auto object-contain brightness-0 invert"
-          />
+          <CrmLogo className="mb-3 h-12" light />
           <h1 className="text-xl font-extrabold text-white">
             ZOKEP Super Admin
           </h1>
@@ -98,17 +96,15 @@ export default function AdminLoginPage() {
             disabled={loading}
             className="flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-indigo-700 disabled:opacity-60 cursor-pointer"
           >
-            {loading ? "Signing in..." : "Sign In to Admin Panel"}
+            {loading ? "Signing in..." : "Sign In to Super Admin"}
             <ArrowRight className="h-4 w-4" />
           </button>
         </form>
 
-        <div className="mt-5 rounded-xl border border-slate-800 bg-slate-950/60 px-3.5 py-2.5 text-[11px] text-slate-400">
-          Default local credentials:{" "}
-          <span className="font-mono text-slate-200">
-            admin@gmail.com
-          </span>{" "}
-          / <span className="font-mono text-slate-200">Admin@123</span>
+        <div className="mt-5 text-center text-xs">
+          <Link href="/" className="text-slate-400 hover:text-cyan-400">
+            ← Back to Home
+          </Link>
         </div>
       </div>
     </div>

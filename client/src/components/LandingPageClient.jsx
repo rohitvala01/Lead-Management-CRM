@@ -201,15 +201,46 @@ export default function LandingPageClient() {
   };
 
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem("zokep_saved_credentials");
-      if (raw) {
+    const clearIfExpired = () => {
+      try {
+        const raw = localStorage.getItem("zokep_saved_credentials");
+        if (!raw) return;
         const parsed = JSON.parse(raw);
+        if (parsed?.label === "2-Hour Live Demo" && !parsed?.expiresAt) {
+          localStorage.removeItem("zokep_saved_credentials");
+          setSavedCredentials(null);
+          setCredentialsModalOpen(false);
+          return;
+        }
+        if (parsed?.expiresAt && Date.now() >= Number(parsed.expiresAt)) {
+          localStorage.removeItem("zokep_saved_credentials");
+          setSavedCredentials(null);
+          setCredentialsModalOpen(false);
+          return;
+        }
         if (parsed?.email && parsed?.password) {
           setSavedCredentials(parsed);
+          fetch(
+            `/api/public/credentials/check?email=${encodeURIComponent(
+              parsed.email
+            )}`
+          )
+            .then((r) => r.json())
+            .then((d) => {
+              if (d && d.valid === false) {
+                localStorage.removeItem("zokep_saved_credentials");
+                setSavedCredentials(null);
+                setCredentialsModalOpen(false);
+              }
+            })
+            .catch(() => {});
         }
-      }
-    } catch {}
+      } catch {}
+    };
+
+    clearIfExpired();
+    const interval = setInterval(clearIfExpired, 30000);
+    return () => clearInterval(interval);
   }, []);
 
   useEffect(() => {
@@ -254,6 +285,10 @@ export default function LandingPageClient() {
         password: data.credentials.password,
         loginUrl: data.credentials.loginUrl,
         label: "2-Hour Live Demo",
+        isDemo: true,
+        expiresAt: data.credentials.expiresAt
+          ? new Date(data.credentials.expiresAt).getTime()
+          : Date.now() + 2 * 60 * 60 * 1000,
       });
     } catch {
       setDemoError("Network error. Please try again.");
@@ -1679,6 +1714,19 @@ export default function LandingPageClient() {
                     ? "Logging in..."
                     : "Sign In & Launch CRM Now"}
                   <ArrowRight className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    try {
+                      localStorage.removeItem("zokep_saved_credentials");
+                    } catch {}
+                    setSavedCredentials(null);
+                    setCredentialsModalOpen(false);
+                  }}
+                  className="text-center text-xs font-medium text-slate-400 hover:text-rose-600 transition-colors cursor-pointer"
+                >
+                  Clear saved credentials from this browser
                 </button>
               </div>
             </div>

@@ -2,7 +2,7 @@ import crypto from "crypto";
 import bcrypt from "bcryptjs";
 import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/db";
-import { getSuperAdmin } from "@/lib/auth";
+import { getSuperAdmin } from "@/lib/superAdminAuth";
 import User from "@/models/User";
 import SubscriptionOrder from "@/models/SubscriptionOrder";
 import Lead from "@/models/Lead";

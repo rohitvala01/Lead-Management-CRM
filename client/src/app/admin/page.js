@@ -92,9 +92,9 @@ export default function SuperAdminDashboard() {
   const fetchOverview = useCallback(async () => {
     setLoadError("");
     try {
-      const res = await fetch("/api/overview");
+      const res = await fetch("/api/super-admin/overview");
       if (res.status === 401) {
-        router.push("/login");
+        router.push("/admin/login");
         return;
       }
       const json = await res.json();
@@ -121,7 +121,7 @@ export default function SuperAdminDashboard() {
     }
     setDrawerLoading(true);
     try {
-      const res = await fetch(`/api/users/${uid}`);
+      const res = await fetch(`/api/super-admin/users/${uid}`);
       if (res.ok) {
         const json = await res.json();
         setDrawerDetails(json);
@@ -136,8 +136,8 @@ export default function SuperAdminDashboard() {
   }, [drawerUserId, fetchDrawerDetails]);
 
   const handleLogout = async () => {
-    await fetch("/api/auth/logout", { method: "POST" });
-    router.push("/login");
+    await fetch("/api/super-admin/auth/logout", { method: "POST" });
+    router.push("/admin/login");
   };
 
   const copyText = (val, tag) => {
@@ -149,7 +149,7 @@ export default function SuperAdminDashboard() {
   const patchUser = async (userId, payload, successMessage) => {
     setBusyId(userId);
     try {
-      const res = await fetch(`/api/users/${userId}`, {
+      const res = await fetch(`/api/super-admin/users/${userId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
@@ -169,7 +169,7 @@ export default function SuperAdminDashboard() {
     }
     setBusyId(userId);
     try {
-      const res = await fetch(`/api/users/${userId}`, { method: "DELETE" });
+      const res = await fetch(`/api/super-admin/users/${userId}`, { method: "DELETE" });
       if (res.ok) {
         await fetchOverview();
         showToast(`Deleted ${email}`);
@@ -184,7 +184,7 @@ export default function SuperAdminDashboard() {
     setAddError("");
     setAddLoading(true);
     try {
-      const res = await fetch("/api/users", {
+      const res = await fetch("/api/super-admin/users", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(addForm),

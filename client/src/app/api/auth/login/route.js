@@ -3,6 +3,11 @@ import bcrypt from "bcryptjs";
 import { connectDB } from "@/lib/db";
 import User from "@/models/User";
 import { signToken, COOKIE_NAME } from "@/lib/auth";
+import {
+  ADMIN_COOKIE_NAME,
+  getExpectedSuperAdminCredentials,
+  signAdminToken,
+} from "@/lib/superAdminAuth";
 import { ensureDefaultSettings } from "@/lib/seed";
 
 export async function POST(request) {
@@ -14,6 +19,30 @@ export async function POST(request) {
         { error: "Email and password are required" },
         { status: 400 }
       );
+    }
+
+    const expectedSuperAdmin = getExpectedSuperAdminCredentials();
+    if (
+      email.toLowerCase().trim() === expectedSuperAdmin.email &&
+      password === expectedSuperAdmin.password
+    ) {
+      const adminToken = await signAdminToken({
+        isSuperAdmin: true,
+        email: expectedSuperAdmin.email,
+        name: "Super Admin",
+      });
+      const response = NextResponse.json({
+        superAdmin: true,
+        redirectTo: "/admin",
+      });
+      response.cookies.set(ADMIN_COOKIE_NAME, adminToken, {
+        httpOnly: true,
+        sameSite: "lax",
+        secure: process.env.NODE_ENV === "production",
+        path: "/",
+        maxAge: 60 * 60 * 24 * 7,
+      });
+      return response;
     }
 
     await connectDB();

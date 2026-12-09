@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { ADMIN_COOKIE_NAME } from "@/lib/auth";
+import { ADMIN_COOKIE_NAME } from "@/lib/superAdminAuth";
 
 export async function POST() {
   const response = NextResponse.json({ success: true });

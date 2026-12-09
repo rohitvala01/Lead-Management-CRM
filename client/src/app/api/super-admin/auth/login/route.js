@@ -1,20 +1,18 @@
 import { NextResponse } from "next/server";
-import { signAdminToken, ADMIN_COOKIE_NAME } from "@/lib/auth";
+import {
+  signAdminToken,
+  ADMIN_COOKIE_NAME,
+  getExpectedSuperAdminCredentials,
+} from "@/lib/superAdminAuth";
 
 export async function POST(request) {
   try {
     const { email, password } = await request.json();
-    const expectedEmail = (
-      process.env.SUPER_ADMIN_EMAIL || "admin@gmail.com"
-    )
-      .toLowerCase()
-      .trim();
-    const expectedPassword =
-      process.env.SUPER_ADMIN_PASSWORD || "Admin@123";
+    const expected = getExpectedSuperAdminCredentials();
 
     if (
-      (email || "").toLowerCase().trim() !== expectedEmail ||
-      password !== expectedPassword
+      (email || "").toLowerCase().trim() !== expected.email ||
+      password !== expected.password
     ) {
       return NextResponse.json(
         { error: "Invalid Super Admin credentials" },
@@ -24,13 +22,14 @@ export async function POST(request) {
 
     const token = await signAdminToken({
       isSuperAdmin: true,
-      email: expectedEmail,
+      email: expected.email,
       name: "Super Admin",
     });
 
     const response = NextResponse.json({
       success: true,
-      admin: { email: expectedEmail, name: "Super Admin" },
+      admin: { email: expected.email, name: "Super Admin" },
+      redirectTo: "/admin",
     });
 
     response.cookies.set(ADMIN_COOKIE_NAME, token, {
@@ -42,10 +41,9 @@ export async function POST(request) {
     });
 
     return response;
-  } catch (error) {
-    console.error("Super admin login error:", error);
+  } catch {
     return NextResponse.json(
-      { error: "Failed to sign in" },
+      { error: "Internal server error" },
       { status: 500 }
     );
   }
