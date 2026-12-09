@@ -184,17 +184,33 @@ export default function LandingPageClient() {
     email: "",
     phone: "",
     companyName: "",
-    paymentMethod: "card",
-    cardNumber: "4242 •••• •••• 4242",
-    cardExpiry: "12/28",
-    cardCvv: "842",
-    upiId: "business@upi",
-    bankName: "HDFC Bank",
+    paymentMethod: "razorpay",
   });
   const [checkoutLoading, setCheckoutLoading] = useState(false);
   const [checkoutError, setCheckoutError] = useState("");
   const [checkoutResult, setCheckoutResult] = useState(null);
   const [autoLoggingIn, setAutoLoggingIn] = useState(false);
+  const [savedCredentials, setSavedCredentials] = useState(null);
+  const [credentialsModalOpen, setCredentialsModalOpen] = useState(false);
+
+  const saveCredentialsToStorage = (creds) => {
+    setSavedCredentials(creds);
+    try {
+      localStorage.setItem("zokep_saved_credentials", JSON.stringify(creds));
+    } catch {}
+  };
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem("zokep_saved_credentials");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed?.email && parsed?.password) {
+          setSavedCredentials(parsed);
+        }
+      }
+    } catch {}
+  }, []);
 
   useEffect(() => {
     fetch("/api/auth/me")
@@ -233,6 +249,12 @@ export default function LandingPageClient() {
         return;
       }
       setDemoResult(data.credentials);
+      saveCredentialsToStorage({
+        email: data.credentials.email,
+        password: data.credentials.password,
+        loginUrl: data.credentials.loginUrl,
+        label: "2-Hour Live Demo",
+      });
     } catch {
       setDemoError("Network error. Please try again.");
     } finally {
@@ -240,33 +262,120 @@ export default function LandingPageClient() {
     }
   };
 
+  const loadRazorpayScript = () =>
+    new Promise((resolve) => {
+      if (typeof window !== "undefined" && window.Razorpay) {
+        resolve(true);
+        return;
+      }
+      const script = document.createElement("script");
+      script.src = "https://checkout.razorpay.com/v1/checkout.js";
+      script.async = true;
+      script.onload = () => resolve(true);
+      script.onerror = () => resolve(false);
+      document.body.appendChild(script);
+    });
+
   const handlePurchase = async (e) => {
     e.preventDefault();
     setCheckoutError("");
     setCheckoutLoading(true);
     try {
-      const res = await fetch("/api/public/checkout", {
+      const scriptLoaded = await loadRazorpayScript();
+      if (!scriptLoaded || !window.Razorpay) {
+        setCheckoutError(
+          "Could not load Razorpay Checkout. Please check your connection and try again."
+        );
+        setCheckoutLoading(false);
+        return;
+      }
+
+      const orderRes = await fetch("/api/public/razorpay/order", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: checkoutForm.name,
           email: checkoutForm.email,
-          phone: checkoutForm.phone,
-          companyName: checkoutForm.companyName,
           planId: checkoutPlanId,
           billingCycle,
-          paymentMethod: checkoutForm.paymentMethod,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) {
-        setCheckoutError(data.error || "Payment failed");
+      const orderData = await orderRes.json();
+      if (!orderRes.ok) {
+        setCheckoutError(orderData.error || "Could not create Razorpay order");
+        setCheckoutLoading(false);
         return;
       }
-      setCheckoutResult(data);
+
+      const rzp = new window.Razorpay({
+        key: orderData.keyId,
+        amount: orderData.amount,
+        currency: orderData.currency,
+        name: "ZOKEP",
+        description: `${activeQuote?.plan?.name || "CRM"} Plan (${billingCycle})`,
+        order_id: orderData.orderId,
+        prefill: {
+          name: checkoutForm.name,
+          email: checkoutForm.email,
+          contact: checkoutForm.phone || undefined,
+        },
+        theme: { color: "#2563eb" },
+        handler: async (response) => {
+          try {
+            const verifyRes = await fetch("/api/public/checkout", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                name: checkoutForm.name,
+                email: checkoutForm.email,
+                phone: checkoutForm.phone,
+                companyName: checkoutForm.companyName,
+                planId: checkoutPlanId,
+                billingCycle,
+                paymentMethod: "razorpay",
+                razorpayOrderId: response.razorpay_order_id,
+                razorpayPaymentId: response.razorpay_payment_id,
+                razorpaySignature: response.razorpay_signature,
+              }),
+            });
+            const verifyData = await verifyRes.json();
+            if (!verifyRes.ok) {
+              setCheckoutError(
+                verifyData.error || "Payment verification failed"
+              );
+              return;
+            }
+            setCheckoutResult(verifyData);
+            saveCredentialsToStorage({
+              email: verifyData.credentials.email,
+              password: verifyData.credentials.password,
+              loginUrl: verifyData.credentials.loginUrl,
+              label: `${verifyData.order?.planName || "Premium"} Plan`,
+              transactionId: verifyData.order?.transactionId,
+            });
+          } catch {
+            setCheckoutError("Network error while verifying payment.");
+          } finally {
+            setCheckoutLoading(false);
+          }
+        },
+        modal: {
+          ondismiss: () => {
+            setCheckoutLoading(false);
+          },
+        },
+      });
+
+      rzp.on("payment.failed", (resp) => {
+        setCheckoutError(
+          resp?.error?.description || "Payment failed. Please try again."
+        );
+        setCheckoutLoading(false);
+      });
+
+      rzp.open();
     } catch {
       setCheckoutError("Network error. Please try again.");
-    } finally {
       setCheckoutLoading(false);
     }
   };
@@ -358,6 +467,18 @@ export default function LandingPageClient() {
               </Link>
             ) : (
               <>
+                {savedCredentials && (
+                  <button
+                    type="button"
+                    onClick={() => setCredentialsModalOpen(true)}
+                    title="View your saved CRM ID & Password"
+                    aria-label="View your saved CRM ID & Password"
+                    className="relative flex h-9 w-9 items-center justify-center rounded-full border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition-colors cursor-pointer"
+                  >
+                    <KeyRound className="h-4 w-4" />
+                    <span className="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-white" />
+                  </button>
+                )}
                 <Link
                   href="/login"
                   className="rounded-full border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 transition-colors"
@@ -1331,120 +1452,27 @@ export default function LandingPageClient() {
                   </div>
                 </div>
 
-                {/* Payment Method Selector */}
-                <div className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
-                  <label className="block text-xs font-bold text-slate-700">
-                    Payment Method
-                  </label>
-                  <div className="grid grid-cols-3 gap-2">
-                    {[
-                      { id: "card", label: "Card", icon: CreditCard },
-                      { id: "upi", label: "UPI", icon: Smartphone },
-                      { id: "netbanking", label: "Netbanking", icon: Landmark },
-                    ].map((m) => {
-                      const Icon = m.icon;
-                      const active = checkoutForm.paymentMethod === m.id;
-                      return (
-                        <button
-                          key={m.id}
-                          type="button"
-                          onClick={() =>
-                            setCheckoutForm({
-                              ...checkoutForm,
-                              paymentMethod: m.id,
-                            })
-                          }
-                          className={`flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition-all cursor-pointer ${
-                            active
-                              ? "border-indigo-600 bg-indigo-50 text-indigo-700"
-                              : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-                          }`}
-                        >
-                          <Icon className="h-3.5 w-3.5" />
-                          {m.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {checkoutForm.paymentMethod === "card" && (
-                    <div className="grid grid-cols-3 gap-2.5 pt-1">
-                      <input
-                        type="text"
-                        required
-                        value={checkoutForm.cardNumber}
-                        onChange={(e) =>
-                          setCheckoutForm({
-                            ...checkoutForm,
-                            cardNumber: e.target.value,
-                          })
-                        }
-                        placeholder="Card Number"
-                        className="col-span-3 rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-xs focus:border-indigo-500 focus:outline-none"
-                      />
-                      <input
-                        type="text"
-                        required
-                        value={checkoutForm.cardExpiry}
-                        onChange={(e) =>
-                          setCheckoutForm({
-                            ...checkoutForm,
-                            cardExpiry: e.target.value,
-                          })
-                        }
-                        placeholder="MM/YY"
-                        className="col-span-2 rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-xs focus:border-indigo-500 focus:outline-none"
-                      />
-                      <input
-                        type="text"
-                        required
-                        value={checkoutForm.cardCvv}
-                        onChange={(e) =>
-                          setCheckoutForm({
-                            ...checkoutForm,
-                            cardCvv: e.target.value,
-                          })
-                        }
-                        placeholder="CVV"
-                        className="rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-xs focus:border-indigo-500 focus:outline-none"
-                      />
+                {/* Razorpay Payment Info */}
+                <div className="space-y-2.5 rounded-2xl border border-indigo-200/80 bg-indigo-50/40 p-4">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-600 text-white">
+                        <CreditCard className="h-4 w-4" />
+                      </div>
+                      <div>
+                        <p className="text-xs font-extrabold text-slate-900">
+                          Razorpay Secure Checkout
+                        </p>
+                        <p className="text-[11px] text-slate-500">
+                          Cards, UPI, Netbanking &amp; Wallets supported
+                        </p>
+                      </div>
                     </div>
-                  )}
-
-                  {checkoutForm.paymentMethod === "upi" && (
-                    <input
-                      type="text"
-                      required
-                      value={checkoutForm.upiId}
-                      onChange={(e) =>
-                        setCheckoutForm({
-                          ...checkoutForm,
-                          upiId: e.target.value,
-                        })
-                      }
-                      placeholder="yourname@okaxis"
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs focus:border-indigo-500 focus:outline-none"
-                    />
-                  )}
-
-                  {checkoutForm.paymentMethod === "netbanking" && (
-                    <select
-                      value={checkoutForm.bankName}
-                      onChange={(e) =>
-                        setCheckoutForm({
-                          ...checkoutForm,
-                          bankName: e.target.value,
-                        })
-                      }
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs focus:border-indigo-500 focus:outline-none"
-                    >
-                      <option>HDFC Bank</option>
-                      <option>ICICI Bank</option>
-                      <option>State Bank of India</option>
-                      <option>Axis Bank</option>
-                      <option>Kotak Mahindra Bank</option>
-                    </select>
-                  )}
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700">
+                      <ShieldCheck className="h-3 w-3" />
+                      256-bit SSL
+                    </span>
+                  </div>
                 </div>
 
                 <button
@@ -1454,8 +1482,8 @@ export default function LandingPageClient() {
                 >
                   <Lock className="h-4 w-4" />
                   {checkoutLoading
-                    ? "Processing Payment..."
-                    : `Pay $${activeQuote.totalAmount} & Get Credentials`}
+                    ? "Opening Razorpay..."
+                    : `Pay $${activeQuote.totalAmount} with Razorpay`}
                 </button>
               </form>
             ) : (
@@ -1555,6 +1583,105 @@ export default function LandingPageClient() {
                 </div>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* SAVED CREDENTIALS MODAL */}
+      {credentialsModalOpen && savedCredentials && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+          <div className="animate-modal-pop relative w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl">
+            <button
+              type="button"
+              onClick={() => setCredentialsModalOpen(false)}
+              className="absolute right-4 top-4 rounded-xl p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+            >
+              <X className="h-5 w-5" />
+            </button>
+
+            <div className="space-y-4">
+              <div className="flex items-center gap-3">
+                <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600">
+                  <KeyRound className="h-5 w-5" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-extrabold text-slate-900">
+                    Your CRM Credentials
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    {savedCredentials.label || "Active Workspace"}
+                    {savedCredentials.transactionId
+                      ? ` • ${savedCredentials.transactionId}`
+                      : ""}
+                  </p>
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4 space-y-2.5">
+                <div className="flex items-center justify-between gap-2 rounded-xl bg-white px-3 py-2 border border-emerald-100">
+                  <div className="min-w-0">
+                    <p className="text-[11px] text-slate-500">Login Email</p>
+                    <p className="truncate font-mono text-xs font-bold text-slate-900">
+                      {savedCredentials.email}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      copyText(savedCredentials.email, "saved-email")
+                    }
+                    className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 cursor-pointer"
+                  >
+                    {copiedField === "saved-email" ? (
+                      <Check className="h-3.5 w-3.5 text-emerald-600" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" />
+                    )}
+                  </button>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 rounded-xl bg-white px-3 py-2 border border-emerald-100">
+                  <div className="min-w-0">
+                    <p className="text-[11px] text-slate-500">Password</p>
+                    <p className="truncate font-mono text-xs font-bold text-slate-900">
+                      {savedCredentials.password}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      copyText(savedCredentials.password, "saved-pass")
+                    }
+                    className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 cursor-pointer"
+                  >
+                    {copiedField === "saved-pass" ? (
+                      <Check className="h-3.5 w-3.5 text-emerald-600" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" />
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-2">
+                <button
+                  type="button"
+                  disabled={autoLoggingIn}
+                  onClick={() =>
+                    handleInstantLogin(
+                      savedCredentials.email,
+                      savedCredentials.password
+                    )
+                  }
+                  className="flex w-full items-center justify-center gap-2 rounded-2xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white hover:bg-indigo-700 disabled:opacity-60 cursor-pointer"
+                >
+                  {autoLoggingIn
+                    ? "Logging in..."
+                    : "Sign In & Launch CRM Now"}
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}

@@ -25,11 +25,15 @@ export async function POST(request) {
     const companyName = (body.companyName || "").trim();
     const planId = (body.planId || "").trim();
     const billingCycle = body.billingCycle === "annual" ? "annual" : "monthly";
-    const paymentMethod = ["card", "upi", "netbanking"].includes(
+    const paymentMethod = ["razorpay", "card", "upi", "netbanking"].includes(
       body.paymentMethod
     )
       ? body.paymentMethod
-      : "card";
+      : "razorpay";
+
+    const razorpayOrderId = (body.razorpayOrderId || "").trim();
+    const razorpayPaymentId = (body.razorpayPaymentId || "").trim();
+    const razorpaySignature = (body.razorpaySignature || "").trim();
 
     if (!name || !email) {
       return NextResponse.json(
@@ -44,6 +48,38 @@ export async function POST(request) {
         { error: "Invalid subscription plan selected." },
         { status: 400 }
       );
+    }
+
+    if (paymentMethod === "razorpay") {
+      const keySecret = process.env.RAZORPAY_KEY_SECRET;
+      if (!keySecret) {
+        return NextResponse.json(
+          { error: "Razorpay secret is not configured on the server." },
+          { status: 500 }
+        );
+      }
+      if (!razorpayOrderId || !razorpayPaymentId || !razorpaySignature) {
+        return NextResponse.json(
+          { error: "Missing Razorpay payment verification details." },
+          { status: 400 }
+        );
+      }
+      const expectedSig = crypto
+        .createHmac("sha256", keySecret)
+        .update(`${razorpayOrderId}|${razorpayPaymentId}`)
+        .digest("hex");
+
+      const sigBuf = Buffer.from(razorpaySignature, "utf8");
+      const expectedBuf = Buffer.from(expectedSig, "utf8");
+      if (
+        sigBuf.length !== expectedBuf.length ||
+        !crypto.timingSafeEqual(sigBuf, expectedBuf)
+      ) {
+        return NextResponse.json(
+          { error: "Razorpay payment signature verification failed." },
+          { status: 400 }
+        );
+      }
     }
 
     await connectDB();
@@ -104,7 +140,11 @@ export async function POST(request) {
     );
     await ensureDefaultSettings(user._id, companyName || user.companyName);
 
-    const transactionId = `TXN_${crypto.randomBytes(6).toString("hex").toUpperCase()}`;
+    const currency = (process.env.RAZORPAY_CURRENCY || "USD").toUpperCase();
+    const transactionId =
+      paymentMethod === "razorpay" && razorpayPaymentId
+        ? razorpayPaymentId
+        : `TXN_${crypto.randomBytes(6).toString("hex").toUpperCase()}`;
     await SubscriptionOrder.create({
       type: "purchase",
       user: user._id,
@@ -116,7 +156,7 @@ export async function POST(request) {
       planName: quote.plan.name,
       billingCycle: quote.billingCycle,
       amount: quote.totalAmount,
-      currency: "USD",
+      currency,
       paymentMethod,
       paymentStatus: "paid",
       transactionId,
@@ -131,7 +171,7 @@ export async function POST(request) {
           planName: quote.plan.name,
           billingCycle: quote.billingCycle,
           amount: quote.totalAmount,
-          currency: "USD",
+          currency,
           paidAt: new Date().toISOString(),
         },
         credentials: {
