@@ -162,18 +162,24 @@ export async function GET(request, { params }) {
 
   if (mode === "subscribe" && challenge) {
     await connectDB();
-    const integration = await Integration.findOne({ platform }).lean();
-    if (
-      integration?.verifyToken &&
-      verifyToken &&
-      integration.verifyToken !== verifyToken
-    ) {
-      return NextResponse.json(
-        { error: "Verify token mismatch" },
-        { status: 403 }
-      );
+    const matchedIntegration = verifyToken
+      ? await Integration.findOne({ platform, verifyToken }).lean()
+      : null;
+
+    if (!matchedIntegration) {
+      const anyIntegration = await Integration.findOne({ platform }).lean();
+      if (anyIntegration?.verifyToken && verifyToken) {
+        return NextResponse.json(
+          { error: "Verify token mismatch" },
+          { status: 403 }
+        );
+      }
     }
-    return new NextResponse(challenge, { status: 200 });
+
+    return new NextResponse(challenge, {
+      status: 200,
+      headers: { "Content-Type": "text/plain" },
+    });
   }
 
   if (challenge) {
