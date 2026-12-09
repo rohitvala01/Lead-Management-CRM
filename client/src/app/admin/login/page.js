@@ -8,7 +8,7 @@ import CrmLogo from "@/components/CrmLogo";
 
 export default function SuperAdminLoginPage() {
   const router = useRouter();
-  const [email, setEmail] = useState("admin@gmail.com");
+  const [email, setEmail] = useState("admin@zokep.com");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
