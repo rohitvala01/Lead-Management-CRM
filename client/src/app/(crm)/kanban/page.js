@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import Link from "next/link";
 import { Plus, GripVertical, ChevronDown, ChevronRight, ArrowRightLeft } from "lucide-react";
 import { useCrm } from "@/context/CrmContext";
 import LeadModal from "@/components/LeadModal";
+import LeadDrawer from "@/components/LeadDrawer";
 import { KanbanSkeleton } from "@/components/Skeleton";
 import StatusFollowUpModal from "@/components/StatusFollowUpModal";
 
@@ -20,6 +20,11 @@ export default function KanbanPage() {
     open: false,
     lead: null,
     targetStatus: "",
+  });
+  const [drawerState, setDrawerState] = useState({
+    open: false,
+    leadId: null,
+    mode: "view",
   });
 
   const toggleCollapse = (stageId) => {
@@ -206,30 +211,31 @@ export default function KanbanPage() {
                               draggable={canEdit}
                               onDragStart={() => setDraggedId(lead.id)}
                               onDragEnd={() => setDraggedId(null)}
-                              className={`group rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs transition-all hover:border-indigo-300 ${
-                                canEdit
-                                  ? "cursor-grab active:cursor-grabbing"
-                                  : ""
-                              }`}
+                              onClick={() =>
+                                setDrawerState({
+                                  open: true,
+                                  leadId: lead.id,
+                                  mode: "view",
+                                })
+                              }
+                              className="group rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs transition-all hover:border-indigo-300 hover:shadow-sm cursor-pointer"
                             >
                               <div className="flex items-start justify-between gap-2">
-                                <Link
-                                  href={`/leads/${lead.id}`}
-                                  className="font-semibold text-sm text-slate-900 hover:text-indigo-600 truncate"
-                                >
+                                <span className="font-semibold text-sm text-slate-900 group-hover:text-indigo-600 truncate">
                                   {lead.name}
-                                </Link>
+                                </span>
                                 <div className="flex items-center gap-1 shrink-0">
                                   {canEdit && (
                                     <button
                                       type="button"
-                                      onClick={() =>
+                                      onClick={(e) => {
+                                        e.stopPropagation();
                                         setStatusModal({
                                           open: true,
                                           lead,
                                           targetStatus: lead.status,
-                                        })
-                                      }
+                                        });
+                                      }}
                                       className="inline-flex items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700 hover:bg-indigo-100 cursor-pointer"
                                       title="Move Stage & Set Follow-up"
                                     >
@@ -298,6 +304,21 @@ export default function KanbanPage() {
         onClose={() =>
           setStatusModal({ open: false, lead: null, targetStatus: "" })
         }
+        onSaved={(updatedLead) => {
+          if (updatedLead) {
+            setLeads((prev) =>
+              prev.map((l) => (l.id === updatedLead.id ? updatedLead : l))
+            );
+          } else {
+            fetchLeads();
+          }
+        }}
+      />
+      <LeadDrawer
+        open={drawerState.open}
+        leadId={drawerState.leadId}
+        initialMode={drawerState.mode}
+        onClose={() => setDrawerState((prev) => ({ ...prev, open: false }))}
         onSaved={(updatedLead) => {
           if (updatedLead) {
             setLeads((prev) =>
