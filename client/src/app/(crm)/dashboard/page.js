@@ -216,7 +216,7 @@ export default function DashboardPage() {
     return (
       <div className="space-y-6 animate-pulse">
         <div className="h-8 w-48 rounded-lg bg-slate-200" />
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
           {[1, 2, 3, 4].map((i) => (
             <div key={i} className="h-28 rounded-2xl bg-slate-200" />
           ))}
@@ -280,74 +280,74 @@ export default function DashboardPage() {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-xs">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500">
               Total Leads
             </span>
-            <div className="rounded-xl bg-indigo-50 p-2 text-indigo-600">
+            <div className="rounded-xl bg-indigo-50 p-1.5 sm:p-2 text-indigo-600 shrink-0">
               <Users className="h-4 w-4" />
             </div>
           </div>
-          <p className="mt-3 text-3xl font-bold text-slate-900">
+          <p className="mt-2.5 sm:mt-3 text-2xl sm:text-3xl font-bold text-slate-900">
             <AnimatedNumber value={kpis.totalLeads} />
           </p>
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-[11px] sm:text-xs text-slate-500">
             {kpis.wonCount} deals won
           </p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-xs">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500">
               Active Open Leads
             </span>
-            <div className="rounded-xl bg-cyan-50 p-2 text-cyan-600">
+            <div className="rounded-xl bg-cyan-50 p-1.5 sm:p-2 text-cyan-600 shrink-0">
               <Activity className="h-4 w-4" />
             </div>
           </div>
-          <p className="mt-3 text-3xl font-bold text-slate-900">
+          <p className="mt-2.5 sm:mt-3 text-2xl sm:text-3xl font-bold text-slate-900">
             <AnimatedNumber value={kpis.activeCount} />
           </p>
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-[11px] sm:text-xs text-slate-500">
             Currently in pipeline
           </p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-xs">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500">
               Conversion Rate
             </span>
-            <div className="rounded-xl bg-emerald-50 p-2 text-emerald-600">
+            <div className="rounded-xl bg-emerald-50 p-1.5 sm:p-2 text-emerald-600 shrink-0">
               <TrendingUp className="h-4 w-4" />
             </div>
           </div>
-          <p className="mt-3 text-3xl font-bold text-slate-900">
+          <p className="mt-2.5 sm:mt-3 text-2xl sm:text-3xl font-bold text-slate-900">
             <AnimatedNumber value={kpis.conversionRate} suffix="%" />
           </p>
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-[11px] sm:text-xs text-slate-500">
             Leads moved to Won
           </p>
         </div>
 
         <Link
           href="/leads?dueOnly=true"
-          className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs hover:border-amber-300 transition-colors cursor-pointer"
+          className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-xs hover:border-amber-300 transition-colors cursor-pointer"
         >
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500">
               Due Follow-ups
             </span>
-            <div className="rounded-xl bg-amber-50 p-2 text-amber-600">
+            <div className="rounded-xl bg-amber-50 p-1.5 sm:p-2 text-amber-600 shrink-0">
               <CalendarClock className="h-4 w-4" />
             </div>
           </div>
-          <p className="mt-3 text-3xl font-bold text-slate-900">
+          <p className="mt-2.5 sm:mt-3 text-2xl sm:text-3xl font-bold text-slate-900">
             <AnimatedNumber value={kpis.dueFollowUps} />
           </p>
-          <p className="mt-1 text-xs font-medium text-amber-600">
+          <p className="mt-1 text-[11px] sm:text-xs font-medium text-amber-600">
             Click to view due today / overdue →
           </p>
         </Link>
@@ -557,60 +557,130 @@ export default function DashboardPage() {
 
       {/* Team Performance (Admin Only) */}
       {user?.role === "admin" && (
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 shadow-xs">
           <div className="flex items-center gap-2 mb-4">
             <Award className="h-5 w-5 text-indigo-600" />
             <h2 className="text-base font-bold text-slate-900">
-              Team Assignment & Performance
+              Team Assignment &amp; Performance
             </h2>
           </div>
           {data?.agentPerformance?.length ? (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead>
-                  <tr className="border-b border-slate-100 text-xs font-semibold uppercase tracking-wider text-slate-500">
-                    <th className="pb-3">Team Member</th>
-                    <th className="pb-3">Role</th>
-                    <th className="pb-3">Assigned Leads</th>
-                    <th className="pb-3">Converted / Won</th>
-                    <th className="pb-3 text-right">Win Rate</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {data.agentPerformance.map((member) => (
-                    <tr key={member.id}>
-                      <td className="py-3 font-medium text-slate-900">
-                        <div className="flex items-center gap-2.5">
+            <>
+              {/* Mobile Cards */}
+              <div className="space-y-3 md:hidden">
+                {data.agentPerformance.map((member) => {
+                  const winRate =
+                    member.total > 0
+                      ? `${Math.round((member.won / member.total) * 100)}%`
+                      : "0%";
+                  return (
+                    <div
+                      key={member.id}
+                      className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-3"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2.5 min-w-0">
                           <span
-                            className="flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold text-white"
+                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white"
                             style={{
                               backgroundColor: member.avatarColor || "#4f46e5",
                             }}
                           >
                             {member.name?.charAt(0).toUpperCase()}
                           </span>
-                          {member.name}
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-semibold text-slate-900">
+                              {member.name}
+                            </p>
+                            <span className="inline-block rounded-md bg-slate-200/70 px-1.5 py-0.5 text-[10px] font-semibold capitalize text-slate-600">
+                              {member.role}
+                            </span>
+                          </div>
                         </div>
-                      </td>
-                      <td className="py-3 capitalize text-slate-600">
-                        {member.role}
-                      </td>
-                      <td className="py-3 font-semibold text-slate-900">
-                        {member.total}
-                      </td>
-                      <td className="py-3 text-emerald-600 font-semibold">
-                        {member.won}
-                      </td>
-                      <td className="py-3 text-right font-semibold text-slate-900">
-                        {member.total > 0
-                          ? `${Math.round((member.won / member.total) * 100)}%`
-                          : "0%"}
-                      </td>
+                        <span className="shrink-0 rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-bold text-indigo-700">
+                          {winRate} Win
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2 border-t border-slate-200/70 pt-2.5 text-center">
+                        <div>
+                          <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                            Assigned
+                          </p>
+                          <p className="mt-0.5 text-sm font-bold text-slate-900">
+                            {member.total}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                            Won
+                          </p>
+                          <p className="mt-0.5 text-sm font-bold text-emerald-600">
+                            {member.won}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                            Win Rate
+                          </p>
+                          <p className="mt-0.5 text-sm font-bold text-slate-900">
+                            {winRate}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Desktop Table */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-slate-100 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                      <th className="pb-3">Team Member</th>
+                      <th className="pb-3">Role</th>
+                      <th className="pb-3">Assigned Leads</th>
+                      <th className="pb-3">Converted / Won</th>
+                      <th className="pb-3 text-right">Win Rate</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {data.agentPerformance.map((member) => (
+                      <tr key={member.id}>
+                        <td className="py-3 font-medium text-slate-900">
+                          <div className="flex items-center gap-2.5">
+                            <span
+                              className="flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold text-white"
+                              style={{
+                                backgroundColor: member.avatarColor || "#4f46e5",
+                              }}
+                            >
+                              {member.name?.charAt(0).toUpperCase()}
+                            </span>
+                            {member.name}
+                          </div>
+                        </td>
+                        <td className="py-3 capitalize text-slate-600">
+                          {member.role}
+                        </td>
+                        <td className="py-3 font-semibold text-slate-900">
+                          {member.total}
+                        </td>
+                        <td className="py-3 text-emerald-600 font-semibold">
+                          {member.won}
+                        </td>
+                        <td className="py-3 text-right font-semibold text-slate-900">
+                          {member.total > 0
+                            ? `${Math.round((member.won / member.total) * 100)}%`
+                            : "0%"}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           ) : (
             <p className="text-sm text-slate-500">
               Assign leads to team members to track performance here.

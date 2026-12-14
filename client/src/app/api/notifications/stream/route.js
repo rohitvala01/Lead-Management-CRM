@@ -4,10 +4,12 @@ import {
   getUserNotificationsPayload,
   subscribeToUserNotifications,
 } from "@/lib/notify";
+import { ensureFollowUpScheduler } from "@/lib/followUpScheduler";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request) {
+  ensureFollowUpScheduler();
   const authUser = await getAuthUser();
   if (!authUser) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

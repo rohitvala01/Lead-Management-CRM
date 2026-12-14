@@ -11,12 +11,7 @@ export function ThemeProvider({ children }) {
   useEffect(() => {
     try {
       const saved = localStorage.getItem(THEME_KEY);
-      const initial =
-        saved === "dark" || saved === "light"
-          ? saved
-          : window.matchMedia("(prefers-color-scheme: dark)").matches
-          ? "dark"
-          : "light";
+      const initial = saved === "dark" ? "dark" : "light";
       setTheme(initial);
       document.documentElement.classList.toggle("dark", initial === "dark");
     } catch {

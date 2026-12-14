@@ -337,71 +337,67 @@ export default function CalendarPage() {
     return (
       <div
         key={lead.id}
-        className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs transition-all hover:border-indigo-200 hover:shadow-sm"
+        className="rounded-2xl border border-slate-200 bg-white p-3.5 sm:p-4 shadow-xs transition-all hover:border-indigo-200 hover:shadow-sm space-y-3"
       >
-        <div className="flex items-start justify-between gap-3">
+        {/* Top Row: Name & Badges */}
+        <div className="flex items-start justify-between gap-2">
           <button
             type="button"
             onClick={() => setDrawerLeadId(lead.id)}
             className="min-w-0 flex-1 text-left cursor-pointer"
           >
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="truncate text-sm font-semibold text-slate-900 hover:text-indigo-600">
-                {lead.name}
-              </span>
-              {statusInfo && (
-                <span
-                  className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold"
-                  style={{
-                    backgroundColor: `${statusInfo.color}18`,
-                    color: statusInfo.color,
-                  }}
-                >
-                  {statusInfo.label}
-                </span>
-              )}
-              <span
-                className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold capitalize ${
-                  PRIORITY_STYLES[lead.priority] || PRIORITY_STYLES.medium
-                }`}
-              >
-                {lead.priority}
-              </span>
-            </div>
+            <p className="truncate text-sm font-bold text-slate-900 hover:text-indigo-600">
+              {lead.name}
+            </p>
+            {lead.company && (
+              <p className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-500 truncate">
+                <Building2 className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                <span className="truncate">{lead.company}</span>
+              </p>
+            )}
+          </button>
 
-            <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+          <div className="flex shrink-0 items-center gap-1.5">
+            {statusInfo && (
               <span
-                className={`inline-flex items-center gap-1 font-medium ${
-                  isOverdue ? "text-rose-600" : "text-indigo-600"
-                }`}
+                className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                style={{
+                  backgroundColor: `${statusInfo.color}18`,
+                  color: statusInfo.color,
+                }}
               >
-                <Clock className="h-3.5 w-3.5" />
-                {formatDateTime(lead.nextFollowUp)}
+                {statusInfo.label}
               </span>
-              {lead.company && (
-                <span className="inline-flex items-center gap-1 truncate">
-                  <Building2 className="h-3.5 w-3.5 text-slate-400" />
-                  {lead.company}
-                </span>
-              )}
-              {lead.phone && (
-                <span className="inline-flex items-center gap-1">
-                  <Phone className="h-3.5 w-3.5 text-slate-400" />
-                  {lead.phone}
-                </span>
-              )}
-              {lead.email && (
-                <span className="inline-flex items-center gap-1 truncate">
-                  <Mail className="h-3.5 w-3.5 text-slate-400" />
-                  {lead.email}
-                </span>
-              )}
-            </div>
+            )}
+            <span
+              className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold capitalize ${
+                PRIORITY_STYLES[lead.priority] || PRIORITY_STYLES.medium
+              }`}
+            >
+              {lead.priority}
+            </span>
+          </div>
+        </div>
 
+        {/* Contact & Follow-up Details */}
+        <button
+          type="button"
+          onClick={() => setDrawerLeadId(lead.id)}
+          className="w-full rounded-xl bg-slate-50/80 p-2.5 text-left space-y-1.5 text-xs text-slate-600 cursor-pointer"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span
+              className={`inline-flex items-center gap-1.5 font-semibold ${
+                isOverdue ? "text-rose-600" : "text-indigo-600"
+              }`}
+            >
+              <Clock className="h-3.5 w-3.5 shrink-0" />
+              {formatDateTime(lead.nextFollowUp)}
+            </span>
             {lead.assignedTo && (
-              <div className="mt-2 flex items-center gap-1.5 text-[11px] text-slate-500">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
                 <span
-                  className="inline-flex h-4 w-4 items-center justify-center rounded-full text-[9px] font-bold text-white"
+                  className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[9px] font-bold text-white"
                   style={{
                     backgroundColor: lead.assignedTo.avatarColor || "#4f46e5",
                   }}
@@ -409,43 +405,58 @@ export default function CalendarPage() {
                   {lead.assignedTo.name?.[0]?.toUpperCase() || "U"}
                 </span>
                 <span>{lead.assignedTo.name}</span>
-              </div>
+              </span>
             )}
-          </button>
+          </div>
 
-          {canEdit && (
-            <div className="flex shrink-0 flex-col items-end gap-1.5">
-              <button
-                type="button"
-                disabled={isBusy}
-                onClick={() => handleMarkDone(lead)}
-                className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50 cursor-pointer"
-                title="Mark follow-up completed"
-              >
-                <CheckCircle2 className="h-3.5 w-3.5" />
-                Done
-              </button>
-              <div className="flex items-center gap-1">
-                {[
-                  { label: "+1d", days: 1 },
-                  { label: "+3d", days: 3 },
-                  { label: "+1w", days: 7 },
-                ].map((opt) => (
-                  <button
-                    key={opt.label}
-                    type="button"
-                    disabled={isBusy}
-                    onClick={() => handleReschedule(lead, opt.days)}
-                    className="rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[11px] font-medium text-slate-600 hover:bg-slate-100 disabled:opacity-50 cursor-pointer"
-                    title={`Reschedule by ${opt.label}`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
+          {lead.phone && (
+            <div className="flex items-center gap-1.5 text-slate-700">
+              <Phone className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+              <span>{lead.phone}</span>
             </div>
           )}
-        </div>
+
+          {lead.email && (
+            <div className="flex items-center gap-1.5 min-w-0">
+              <Mail className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+              <span className="truncate">{lead.email}</span>
+            </div>
+          )}
+        </button>
+
+        {/* Bottom Action Row */}
+        {canEdit && (
+          <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
+            <div className="flex items-center gap-1.5">
+              {[
+                { label: "+1d", days: 1 },
+                { label: "+3d", days: 3 },
+                { label: "+1w", days: 7 },
+              ].map((opt) => (
+                <button
+                  key={opt.label}
+                  type="button"
+                  disabled={isBusy}
+                  onClick={() => handleReschedule(lead, opt.days)}
+                  className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-100 disabled:opacity-50 cursor-pointer"
+                  title={`Reschedule by ${opt.label}`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={() => handleMarkDone(lead)}
+              className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50 cursor-pointer"
+              title="Mark follow-up completed"
+            >
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              Done
+            </button>
+          </div>
+        )}
       </div>
     );
   };
@@ -529,8 +540,8 @@ export default function CalendarPage() {
       </div>
 
       {/* Filters Bar */}
-      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3.5">
-        <div className="relative min-w-[200px] flex-1">
+      <div className="grid grid-cols-2 gap-2.5 rounded-2xl border border-slate-200 bg-white p-3.5 lg:flex lg:flex-wrap lg:items-center lg:gap-3">
+        <div className="relative col-span-2 lg:min-w-[220px] lg:flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
             type="text"
@@ -541,7 +552,7 @@ export default function CalendarPage() {
           />
         </div>
 
-        <div className="w-40">
+        <div className="w-full lg:w-40">
           <LuxurySelect
             value={priorityFilter}
             onChange={setPriorityFilter}
@@ -556,7 +567,7 @@ export default function CalendarPage() {
         </div>
 
         {user?.role === "admin" && (
-          <div className="w-44">
+          <div className="w-full lg:w-44">
             <LuxurySelect
               value={assigneeFilter}
               onChange={setAssigneeFilter}
@@ -569,7 +580,11 @@ export default function CalendarPage() {
           </div>
         )}
 
-        <label className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 cursor-pointer">
+        <label
+          className={`${
+            user?.role === "admin" ? "col-span-2" : "col-span-1"
+          } lg:col-span-1 inline-flex items-center justify-center sm:justify-start gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 cursor-pointer`}
+        >
           <input
             type="checkbox"
             checked={hideClosed}
@@ -637,7 +652,7 @@ export default function CalendarPage() {
                     key={cell.key}
                     type="button"
                     onClick={() => setSelectedDayKey(cell.key)}
-                    className={`flex min-h-[84px] flex-col rounded-xl border p-1.5 text-left transition-all cursor-pointer ${
+                    className={`flex min-h-[54px] sm:min-h-[86px] flex-col rounded-xl border p-1 sm:p-1.5 text-left transition-all cursor-pointer ${
                       isSelected
                         ? "border-indigo-500 bg-indigo-50/40 ring-1 ring-indigo-500"
                         : "border-slate-100 hover:border-slate-300"
@@ -654,13 +669,37 @@ export default function CalendarPage() {
                         {cell.date.getDate()}
                       </span>
                       {dayItems.length > 0 && (
-                        <span className="text-[10px] font-semibold text-slate-400">
+                        <span className="hidden sm:inline text-[10px] font-semibold text-slate-400">
                           {dayItems.length}
                         </span>
                       )}
                     </div>
 
-                    <div className="mt-1 w-full space-y-1">
+                    {/* Mobile Dot Indicators */}
+                    {dayItems.length > 0 && (
+                      <div className="mt-1.5 flex items-center justify-center gap-1 sm:hidden">
+                        {dayItems.slice(0, 3).map((item) => (
+                          <span
+                            key={item.id}
+                            className={`h-1.5 w-1.5 rounded-full ${
+                              isPastDay
+                                ? "bg-rose-500"
+                                : isToday
+                                ? "bg-amber-500"
+                                : "bg-indigo-500"
+                            }`}
+                          />
+                        ))}
+                        {dayItems.length > 3 && (
+                          <span className="text-[9px] font-bold text-slate-400">
+                            +
+                          </span>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Desktop Event Chips */}
+                    <div className="mt-1 hidden sm:block w-full space-y-1">
                       {dayItems.slice(0, 2).map((item) => (
                         <div
                           key={item.id}

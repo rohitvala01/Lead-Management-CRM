@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import Link from "next/link";
 import {
   Bell,
+  BellRing,
   CalendarClock,
   X,
   Clock,
@@ -20,20 +21,164 @@ function getFollowUpKey(item) {
   return `${item.id}:${item.nextFollowUp}`;
 }
 
+function urlBase64ToUint8Array(base64String) {
+  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const rawData = window.atob(base64);
+  const outputArray = new Uint8Array(rawData.length);
+  for (let i = 0; i < rawData.length; ++i) {
+    outputArray[i] = rawData.charCodeAt(i);
+  }
+  return outputArray;
+}
+
+function playAlertChime() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const now = ctx.currentTime;
+
+    const playTone = (freq, start, duration) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, now + start);
+      gain.gain.setValueAtTime(0.001, now + start);
+      gain.gain.exponentialRampToValueAtTime(0.16, now + start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + start + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + start);
+      osc.stop(now + start + duration);
+    };
+
+    playTone(880, 0, 0.16);
+    playTone(1174.66, 0.14, 0.24);
+  } catch {
+    // Ignore autoplay restrictions
+  }
+}
+
+function triggerDeviceAlert(title, body, url = "/dashboard", tag = "zokep-alert") {
+  playAlertChime();
+  if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+    try {
+      navigator.vibrate([250, 120, 250]);
+    } catch {
+      // ignore
+    }
+  }
+  if (
+    typeof window !== "undefined" &&
+    "Notification" in window &&
+    Notification.permission === "granted" &&
+    navigator.serviceWorker
+  ) {
+    navigator.serviceWorker.ready
+      .then((reg) =>
+        reg.showNotification(title, {
+          body,
+          icon: "/icons/icon-192.png",
+          badge: "/icons/icon-192.png",
+          vibrate: [250, 120, 250],
+          tag,
+          renotify: true,
+          silent: false,
+          data: { url },
+        })
+      )
+      .catch(() => {});
+  }
+}
+
 export default function FollowUpNotifier() {
   const [followUps, setFollowUps] = useState([]);
   const [notifications, setNotifications] = useState([]);
   const [open, setOpen] = useState(false);
   const [readFollowUpKeys, setReadFollowUpKeys] = useState([]);
+  const [pushState, setPushState] = useState("default"); // default | granted | denied | unsupported
+  const [enablingPush, setEnablingPush] = useState(false);
+  const seenIdsRef = useRef(new Set());
+  const initializedRef = useRef(false);
+
+  const subscribePush = useCallback(async () => {
+    if (
+      typeof window === "undefined" ||
+      !("serviceWorker" in navigator) ||
+      !("PushManager" in window)
+    ) {
+      setPushState("unsupported");
+      return;
+    }
+    try {
+      const reg = await navigator.serviceWorker.register("/sw.js");
+      await navigator.serviceWorker.ready;
+      const res = await fetch("/api/push/subscribe");
+      if (!res.ok) return;
+      const { publicKey } = await res.json();
+      if (!publicKey) return;
+
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) {
+        sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(publicKey),
+        });
+      }
+      await fetch("/api/push/subscribe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(sub.toJSON()),
+      });
+      setPushState("granted");
+    } catch {
+      // ignore push registration failure
+    }
+  }, []);
+
+  const handleEnablePush = async () => {
+    if (typeof window === "undefined" || !("Notification" in window)) {
+      setPushState("unsupported");
+      return;
+    }
+    setEnablingPush(true);
+    try {
+      const perm = await Notification.requestPermission();
+      setPushState(perm);
+      if (perm === "granted") {
+        await subscribePush();
+        triggerDeviceAlert(
+          "ZOKEP Alerts Enabled",
+          "You will now receive real-time lead & follow-up alerts with sound and vibration.",
+          "/dashboard",
+          "zokep-push-enabled"
+        );
+      }
+    } finally {
+      setEnablingPush(false);
+    }
+  };
 
   useEffect(() => {
+    if (typeof window !== "undefined") {
+      if (!("Notification" in window) || !("serviceWorker" in navigator)) {
+        setPushState("unsupported");
+      } else {
+        setPushState(Notification.permission);
+        navigator.serviceWorker.register("/sw.js").catch(() => {});
+        if (Notification.permission === "granted") {
+          subscribePush();
+        }
+      }
+    }
     try {
       const saved = JSON.parse(localStorage.getItem(FOLLOWUP_READ_KEY) || "[]");
       if (Array.isArray(saved)) setReadFollowUpKeys(saved);
     } catch {
       // ignore
     }
-  }, []);
+  }, [subscribePush]);
 
   const fetchAll = useCallback(async () => {
     try {
@@ -53,8 +198,44 @@ export default function FollowUpNotifier() {
     const handleNotifications = (event) => {
       try {
         const data = JSON.parse(event.data);
-        setFollowUps(data.followUpReminders || []);
-        setNotifications(data.notifications || []);
+        const nextFollowUps = data.followUpReminders || [];
+        const nextNotifs = data.notifications || [];
+        setFollowUps(nextFollowUps);
+        setNotifications(nextNotifs);
+
+        if (!initializedRef.current) {
+          initializedRef.current = true;
+          nextNotifs.forEach((n) => seenIdsRef.current.add(`n:${n.id}`));
+          nextFollowUps.forEach((f) =>
+            seenIdsRef.current.add(`f:${getFollowUpKey(f)}`)
+          );
+          return;
+        }
+
+        for (const n of nextNotifs) {
+          const key = `n:${n.id}`;
+          if (!seenIdsRef.current.has(key)) {
+            seenIdsRef.current.add(key);
+            triggerDeviceAlert(
+              n.title || "ZOKEP CRM Alert",
+              n.message,
+              n.leadId ? `/leads/${n.leadId}` : "/leads",
+              key
+            );
+          }
+        }
+        for (const f of nextFollowUps) {
+          const key = `f:${getFollowUpKey(f)}`;
+          if (!seenIdsRef.current.has(key)) {
+            seenIdsRef.current.add(key);
+            triggerDeviceAlert(
+              f.isOverdue ? "Overdue Follow-up" : "Follow-up Due Soon",
+              `${f.name}${f.company ? ` (${f.company})` : ""}`,
+              `/leads/${f.id}`,
+              key
+            );
+          }
+        }
       } catch {
         // ignore malformed event payload
       }
@@ -173,6 +354,40 @@ export default function FollowUpNotifier() {
                   </button>
                 )}
               </div>
+
+              {pushState === "default" && (
+                <button
+                  type="button"
+                  disabled={enablingPush}
+                  onClick={handleEnablePush}
+                  className="mb-2.5 flex w-full items-center justify-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 cursor-pointer"
+                >
+                  <BellRing className="h-3.5 w-3.5" />
+                  {enablingPush
+                    ? "Enabling Alerts..."
+                    : "Enable Mobile Push, Sound & Vibration"}
+                </button>
+              )}
+
+              {pushState === "granted" && (
+                <div className="mb-2.5 flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-1.5 text-[11px] font-medium text-emerald-700">
+                  <span>Mobile Push Alerts Active</span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      triggerDeviceAlert(
+                        "ZOKEP Test Alert",
+                        "Sound, vibration & lock-screen push are working!",
+                        "/dashboard",
+                        `test-${Date.now()}`
+                      )
+                    }
+                    className="font-bold underline hover:text-emerald-900 cursor-pointer"
+                  >
+                    Test Alert
+                  </button>
+                </div>
+              )}
 
               {totalUnread === 0 ? (
                 <p className="py-6 text-center text-xs text-slate-500">

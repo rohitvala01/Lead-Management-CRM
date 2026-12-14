@@ -31,6 +31,7 @@ import {
   Layers,
 } from "lucide-react";
 import CrmLogo from "@/components/CrmLogo";
+import PwaInstallButton from "@/components/PwaInstallButton";
 import { PRICING_PLANS, getPlanQuote } from "@/lib/pricingPlans";
 import {
   CountUp,
@@ -492,6 +493,7 @@ export default function LandingPageClient() {
           </nav>
 
           <div className="flex items-center gap-2.5">
+            <PwaInstallButton variant="nav" label="Install App" />
             {loggedInUser ? (
               <Link
                 href="/dashboard"
@@ -595,6 +597,7 @@ export default function LandingPageClient() {
                   >
                     View Pricing Plans
                   </a>
+                  <PwaInstallButton variant="hero" label="Download Mobile App" />
                 </div>
               </Reveal>
 

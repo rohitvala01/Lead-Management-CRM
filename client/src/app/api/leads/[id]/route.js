@@ -107,6 +107,9 @@ export async function PATCH(request, { params }) {
 
     const prevStatus = lead.status;
     const prevAssigned = lead.assignedTo?.toString() || null;
+    const prevFollowUp = lead.nextFollowUp
+      ? new Date(lead.nextFollowUp).toISOString()
+      : null;
 
     const editableFields = [
       "name",
@@ -141,27 +144,76 @@ export async function PATCH(request, { params }) {
 
     await lead.save();
 
+    const remarkText =
+      typeof body.remark === "string" ? body.remark.trim() : "";
+    const channel =
+      typeof body.channel === "string" &&
+      ["note", "call", "email", "chat", "meeting"].includes(body.channel)
+        ? body.channel
+        : "note";
+    const newFollowUp = lead.nextFollowUp
+      ? new Date(lead.nextFollowUp).toISOString()
+      : null;
+    const followUpChanged =
+      body.nextFollowUp !== undefined && newFollowUp !== prevFollowUp;
+
     if (body.status && body.status !== prevStatus) {
       await Activity.create({
         lead: lead._id,
         user: authUser.id,
+        workspaceId: authUser.workspaceId,
         type: "status_change",
-        content: `Status changed from "${prevStatus}" to "${body.status}"`,
-        meta: { fromStatus: prevStatus, toStatus: body.status },
+        content: remarkText || `Moved from "${prevStatus}" to "${body.status}"`,
+        meta: {
+          fromStatus: prevStatus,
+          toStatus: body.status,
+          ...(followUpChanged && newFollowUp
+            ? { nextFollowUp: newFollowUp }
+            : {}),
+          ...(remarkText ? { remark: remarkText, channel } : {}),
+        },
       });
 
       const recipients =
         authUser.role === "admin"
           ? [lead.assignedTo]
-          : await getActiveAdminIds();
+          : await getActiveAdminIds(authUser.workspaceId);
 
       await createNotifications({
         recipientIds: recipients,
         actorId: authUser.id,
         leadId: lead._id,
+        workspaceId: authUser.workspaceId,
         type: "status_change",
         title: "Lead Status Updated",
         message: `${authUser.name} moved "${lead.name}" from "${prevStatus}" to "${body.status}"`,
+      });
+    } else if (followUpChanged || remarkText) {
+      const parts = [];
+      if (followUpChanged && newFollowUp) {
+        parts.push(
+          `Follow-up scheduled for ${new Date(newFollowUp).toLocaleString()}`
+        );
+      } else if (followUpChanged && !newFollowUp) {
+        parts.push("Follow-up cleared");
+      }
+      if (remarkText) parts.push(remarkText);
+
+      const activityType = ["call", "email", "meeting"].includes(channel)
+        ? channel
+        : "note";
+
+      await Activity.create({
+        lead: lead._id,
+        user: authUser.id,
+        workspaceId: authUser.workspaceId,
+        type: activityType,
+        content: parts.join(" — "),
+        meta: {
+          isFollowUp: followUpChanged,
+          ...(newFollowUp ? { nextFollowUp: newFollowUp } : {}),
+          ...(remarkText ? { remark: remarkText, channel } : {}),
+        },
       });
     }
 

@@ -12,8 +12,7 @@ import {
   Plug,
   Settings,
   LogOut,
-  Menu,
-  X,
+  MoreHorizontal,
   Sun,
   Moon,
   Clock,
@@ -24,6 +23,7 @@ import { useTheme } from "@/context/ThemeContext";
 import FollowUpNotifier from "@/components/FollowUpNotifier";
 import CrmLogo from "@/components/CrmLogo";
 import { AppShellSkeleton } from "@/components/Skeleton";
+import PwaInstallButton from "@/components/PwaInstallButton";
 
 const ROLE_BADGE_STYLES = {
   admin: "bg-indigo-50 text-indigo-700 border-indigo-200",
@@ -37,7 +37,7 @@ export default function AppShell({ children }) {
   const { user, settings, loading, logout } = useCrm();
   const confirmAction = useConfirm();
   const { theme, toggleTheme } = useTheme();
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [demoRemaining, setDemoRemaining] = useState("");
 
   useEffect(() => {
@@ -127,7 +127,7 @@ export default function AppShell({ children }) {
               <Link
                 key={item.href}
                 href={item.href}
-                onClick={() => setMobileOpen(false)}
+                onClick={() => setMoreOpen(false)}
                 className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors ${
                   active
                     ? "bg-indigo-50 text-indigo-700"
@@ -147,7 +147,8 @@ export default function AppShell({ children }) {
       </div>
 
       {user && (
-        <div className="border-t border-slate-100 p-3.5">
+        <div className="border-t border-slate-100 p-3.5 space-y-2.5">
+          <PwaInstallButton label="Install App" className="w-full" />
           <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3">
             <div className="flex items-center gap-2.5">
               <div
@@ -214,32 +215,85 @@ export default function AppShell({ children }) {
             )}
           </button>
           <FollowUpNotifier />
-          <button
-            onClick={() => setMobileOpen(true)}
-            className="rounded-lg p-2 text-slate-600 hover:bg-slate-100"
-            aria-label="Open menu"
-          >
-            <Menu className="h-5 w-5" />
-          </button>
         </div>
       </header>
 
-      {/* Mobile Drawer */}
-      {mobileOpen && (
-        <div className="fixed inset-0 z-50 flex md:hidden">
+      {/* Mobile More Popover Menu (Remaining items + Account) */}
+      {moreOpen && (
+        <div className="fixed inset-0 z-40 md:hidden">
           <div
-            className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs"
-            onClick={() => setMobileOpen(false)}
+            className="fixed inset-0 bg-slate-900/25 backdrop-blur-[1px]"
+            onClick={() => setMoreOpen(false)}
           />
-          <div className="relative z-10 w-72 max-w-[85vw]">
-            <button
-              onClick={() => setMobileOpen(false)}
-              className="absolute right-3 top-4 rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
-              aria-label="Close menu"
-            >
-              <X className="h-5 w-5" />
-            </button>
-            <SidebarContent />
+          <div className="fixed bottom-16 right-3 z-50 w-64 rounded-2xl border border-slate-200 bg-white p-2 shadow-2xl">
+            <div className="mb-1.5 flex items-center gap-2.5 rounded-xl bg-slate-50 px-3 py-2.5">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-xs font-bold text-white">
+                {user?.name?.charAt(0).toUpperCase() || "U"}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-xs font-bold text-slate-900">
+                  {user?.name}
+                </p>
+                <p className="truncate text-[11px] text-slate-500">
+                  {user?.email}
+                </p>
+              </div>
+              {user?.role && (
+                <span
+                  className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase ${
+                    ROLE_BADGE_STYLES[user.role] || ROLE_BADGE_STYLES.viewer
+                  }`}
+                >
+                  {user.role}
+                </span>
+              )}
+            </div>
+
+            {navItems.slice(4).length > 0 && (
+              <div className="space-y-0.5 border-b border-slate-100 pb-1.5 mb-1.5">
+                {navItems.slice(4).map((item) => {
+                  const Icon = item.icon;
+                  const active = isActive(item.href);
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={() => setMoreOpen(false)}
+                      className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold transition-colors ${
+                        active
+                          ? "bg-indigo-50 text-indigo-700"
+                          : "text-slate-700 hover:bg-slate-50"
+                      }`}
+                    >
+                      <Icon
+                        className={`h-4 w-4 ${
+                          active ? "text-indigo-600" : "text-slate-400"
+                        }`}
+                      />
+                      <span>{item.label}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+            )}
+
+            <div className="space-y-1">
+              <PwaInstallButton
+                label="Install App"
+                className="w-full justify-start rounded-xl border-0 bg-indigo-50/80 px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  setMoreOpen(false);
+                  handleLogout();
+                }}
+                className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+              >
+                <LogOut className="h-4 w-4" />
+                <span>Sign Out</span>
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -290,7 +344,7 @@ export default function AppShell({ children }) {
       </main>
 
       {/* Mobile Bottom Navigation */}
-      <nav className="fixed bottom-0 inset-x-0 z-20 flex items-center justify-around border-t border-slate-200 bg-white py-2 md:hidden">
+      <nav className="fixed bottom-0 inset-x-0 z-30 flex items-center justify-around border-t border-slate-200 bg-white py-2 md:hidden">
         {navItems.slice(0, 4).map((item) => {
           const Icon = item.icon;
           const active = isActive(item.href);
@@ -298,7 +352,8 @@ export default function AppShell({ children }) {
             <Link
               key={item.href}
               href={item.href}
-              className={`flex flex-col items-center gap-0.5 px-3 py-1 text-[11px] font-medium ${
+              onClick={() => setMoreOpen(false)}
+              className={`flex flex-col items-center gap-0.5 px-2.5 py-1 text-[11px] font-medium ${
                 active ? "text-indigo-600" : "text-slate-500"
               }`}
             >
@@ -307,6 +362,19 @@ export default function AppShell({ children }) {
             </Link>
           );
         })}
+        <button
+          type="button"
+          onClick={() => setMoreOpen((prev) => !prev)}
+          className={`flex flex-col items-center gap-0.5 px-2.5 py-1 text-[11px] font-medium cursor-pointer ${
+            moreOpen || navItems.slice(4).some((i) => isActive(i.href))
+              ? "text-indigo-600"
+              : "text-slate-500"
+          }`}
+          aria-label="More options"
+        >
+          <MoreHorizontal className="h-5 w-5" />
+          <span>More</span>
+        </button>
       </nav>
     </div>
   );

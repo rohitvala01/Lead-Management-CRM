@@ -56,8 +56,11 @@ export default function IntegrationsManager() {
     assignedTo: "",
   });
 
-  const origin =
-    typeof window !== "undefined" ? window.location.origin : "";
+  const [origin, setOrigin] = useState("");
+
+  useEffect(() => {
+    setOrigin(window.location.origin);
+  }, []);
 
   const fetchIntegrations = useCallback(async () => {
     try {
@@ -373,34 +376,34 @@ export default function IntegrationsManager() {
   return (
     <div className="w-full space-y-6">
       {/* Header Banner */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+      <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 shadow-xs">
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-          <div className="flex items-start gap-3.5">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600 border border-indigo-100">
+          <div className="flex items-start gap-3">
+            <div className="flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600 border border-indigo-100">
               <Plug className="h-5 w-5" />
             </div>
-            <div>
-              <h1 className="text-xl font-bold text-slate-900">
+            <div className="min-w-0">
+              <h1 className="text-lg sm:text-xl font-bold text-slate-900">
                 Integration Hub
               </h1>
-              <p className="mt-0.5 text-sm text-slate-500">
+              <p className="mt-0.5 text-xs sm:text-sm text-slate-500">
                 Connect and configure external platforms to capture leads
                 automatically into your CRM.
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs">
-              <span className="font-semibold text-slate-900">
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-2.5">
+            <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-center sm:text-left text-xs">
+              <span className="font-bold text-slate-900">
                 {connectedCount}
               </span>{" "}
               <span className="text-slate-500">
-                / {PLATFORM_DEFINITIONS.length} Platforms Connected
+                / {PLATFORM_DEFINITIONS.length} Connected
               </span>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs">
-              <span className="font-semibold text-indigo-600">
+            <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-center sm:text-left text-xs">
+              <span className="font-bold text-indigo-600">
                 {totalCapturedLeads}
               </span>{" "}
               <span className="text-slate-500">Leads Captured</span>
@@ -409,8 +412,8 @@ export default function IntegrationsManager() {
         </div>
 
         {/* Search & Filter */}
-        <div className="mt-5 flex flex-col gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="relative flex-1 max-w-sm">
+        <div className="mt-4 sm:mt-5 flex flex-col gap-2.5 sm:gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="relative flex-1 sm:max-w-sm">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
@@ -421,17 +424,17 @@ export default function IntegrationsManager() {
             />
           </div>
 
-          <div className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 p-1">
+          <div className="grid grid-cols-3 gap-1 sm:flex sm:items-center sm:gap-1.5 rounded-xl border border-slate-200 bg-slate-50 p-1">
             {[
-              { id: "all", label: "All Platforms" },
+              { id: "all", label: "All" },
               { id: "connected", label: "Connected" },
-              { id: "available", label: "Not Connected" },
+              { id: "available", label: "Available" },
             ].map((tab) => (
               <button
                 key={tab.id}
                 type="button"
                 onClick={() => setFilterMode(tab.id)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                className={`rounded-lg px-2.5 sm:px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
                   filterMode === tab.id
                     ? "bg-white text-slate-900 shadow-xs"
                     : "text-slate-500 hover:text-slate-800"
@@ -479,16 +482,16 @@ export default function IntegrationsManager() {
                 className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs transition-all"
               >
                 {/* Card Header */}
-                <div className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="flex items-center gap-3.5">
+                <div className="flex flex-col gap-3 p-4 sm:p-5 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex items-start sm:items-center gap-3">
                     <div
-                      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border text-xs font-extrabold tracking-tight ${plat.accentBg}`}
+                      className={`flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-xl border text-xs font-extrabold tracking-tight ${plat.accentBg}`}
                     >
                       {plat.badgeText}
                     </div>
-                    <div>
+                    <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <h2 className="text-base font-bold text-slate-900">
+                        <h2 className="text-sm sm:text-base font-bold text-slate-900">
                           {plat.name}
                         </h2>
                         <span
@@ -527,12 +530,12 @@ export default function IntegrationsManager() {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 pt-1 sm:pt-0">
                     {existing && (
                       <button
                         type="button"
                         onClick={() => handleToggleActive(plat, existing)}
-                        className={`rounded-xl border px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                        className={`flex-1 sm:flex-none rounded-xl border px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${
                           isActive
                             ? "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
                             : "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
@@ -546,7 +549,7 @@ export default function IntegrationsManager() {
                       onClick={() =>
                         setExpandedId(isExpanded ? "" : plat.id)
                       }
-                      className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                      className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                         isExpanded
                           ? "bg-indigo-600 text-white hover:bg-indigo-700"
                           : "border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
@@ -569,7 +572,7 @@ export default function IntegrationsManager() {
 
                 {/* Expanded Setup Panel */}
                 {isExpanded && (
-                  <div className="border-t border-slate-100 bg-slate-50/40 p-5 space-y-5">
+                  <div className="border-t border-slate-100 bg-slate-50/40 p-4 sm:p-5 space-y-5">
                     <p className="text-xs leading-relaxed text-slate-600">
                       {plat.description}
                     </p>

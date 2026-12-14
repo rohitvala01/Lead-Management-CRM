@@ -15,18 +15,28 @@ import {
   PhoneCall,
   Send,
   Users,
+  GitCommitHorizontal,
+  UserCheck,
+  Sparkles,
+  Check,
+  Pencil,
+  ArrowRight,
 } from "lucide-react";
 import { useCrm } from "@/context/CrmContext";
 import { useConfirm } from "@/context/ConfirmContext";
 import LeadModal from "@/components/LeadModal";
 import LuxurySelect from "@/components/LuxurySelect";
 import { LeadDetailSkeleton } from "@/components/Skeleton";
+import StatusFollowUpModal from "@/components/StatusFollowUpModal";
 
 const ACTIVITY_ICONS = {
   note: MessageSquare,
   call: PhoneCall,
   email: Mail,
   meeting: Users,
+  status_change: GitCommitHorizontal,
+  assignment: UserCheck,
+  created: Sparkles,
 };
 
 export default function LeadDetailPage({ params }) {
@@ -39,10 +49,17 @@ export default function LeadDetailPage({ params }) {
   const [activities, setActivities] = useState([]);
   const [loading, setLoading] = useState(true);
   const [editOpen, setEditOpen] = useState(false);
+  const [statusModal, setStatusModal] = useState({
+    open: false,
+    targetStatus: "",
+  });
 
   const [actType, setActType] = useState("note");
   const [actContent, setActContent] = useState("");
   const [postingAct, setPostingAct] = useState(false);
+  const [editingActId, setEditingActId] = useState(null);
+  const [editingActContent, setEditingActContent] = useState("");
+  const [savingActEdit, setSavingActEdit] = useState(false);
 
   const fetchDetail = useCallback(async () => {
     try {
@@ -64,7 +81,7 @@ export default function LeadDetailPage({ params }) {
   }, [fetchDetail]);
 
   const canEdit = user?.role !== "viewer";
-  const canAssign = user?.role === "admin" || user?.role === "manager";
+  const canAssign = user?.role === "admin";
 
   const handlePatch = async (patch) => {
     const res = await fetch(`/api/leads/${id}`, {
@@ -169,7 +186,11 @@ export default function LeadDetailPage({ params }) {
               <LuxurySelect
                 disabled={!canEdit}
                 value={lead.status}
-                onChange={(val) => handlePatch({ status: val })}
+                onChange={(val) => {
+                  if (val !== lead.status) {
+                    setStatusModal({ open: true, targetStatus: val });
+                  }
+                }}
                 options={(settings?.statuses || []).map((s) => ({
                   value: s.id,
                   label: s.label,
@@ -234,11 +255,41 @@ export default function LeadDetailPage({ params }) {
                 </div>
               )}
               {lead.nextFollowUp && (
-                <div className="flex items-center gap-2 text-amber-700 bg-amber-50 rounded-xl px-3 py-2 text-xs font-semibold">
-                  <CalendarClock className="h-4 w-4 shrink-0" />
-                  Follow-up:{" "}
-                  {new Date(lead.nextFollowUp).toLocaleDateString()}
+                <div className="flex items-center justify-between gap-2 text-amber-700 bg-amber-50 rounded-xl px-3 py-2 text-xs font-semibold">
+                  <span className="flex items-center gap-2">
+                    <CalendarClock className="h-4 w-4 shrink-0" />
+                    Follow-up:{" "}
+                    {new Date(lead.nextFollowUp).toLocaleString("en-US", {
+                      month: "short",
+                      day: "2-digit",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
+                  </span>
+                  {canEdit && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setStatusModal({ open: true, targetStatus: lead.status })
+                      }
+                      className="text-[11px] underline cursor-pointer"
+                    >
+                      Change
+                    </button>
+                  )}
                 </div>
+              )}
+              {!lead.nextFollowUp && canEdit && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setStatusModal({ open: true, targetStatus: lead.status })
+                  }
+                  className="w-full flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-indigo-300 bg-indigo-50/50 px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-50 cursor-pointer"
+                >
+                  <CalendarClock className="h-3.5 w-3.5" />
+                  Set Follow-up &amp; Remark
+                </button>
               )}
             </div>
 
@@ -327,6 +378,25 @@ export default function LeadDetailPage({ params }) {
               <div className="space-y-4">
                 {activities.map((act) => {
                   const Icon = ACTIVITY_ICONS[act.type] || MessageSquare;
+                  const isEditingThis = editingActId === act.id;
+                  const statuses = settings?.statuses || [];
+                  const fromSt = act.meta?.fromStatus
+                    ? statuses.find((s) => s.id === act.meta.fromStatus)
+                    : null;
+                  const toSt = act.meta?.toStatus
+                    ? statuses.find((s) => s.id === act.meta.toStatus)
+                    : null;
+                  const extractedRemark =
+                    act.meta?.remark ||
+                    (act.type === "status_change"
+                      ? act.content?.includes(" — ")
+                        ? act.content.split(" — ").slice(1).join(" — ")
+                        : act.content?.startsWith("Status changed") ||
+                          act.content?.startsWith("Moved from")
+                        ? ""
+                        : act.content
+                      : act.content);
+
                   return (
                     <div
                       key={act.id}
@@ -339,17 +409,191 @@ export default function LeadDetailPage({ params }) {
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-xs font-semibold text-slate-800">
                             {act.user?.name || "System"}{" "}
-                            <span className="font-normal text-slate-400">
+                            <span className="font-normal capitalize text-slate-400">
                               · {act.type.replace("_", " ")}
                             </span>
                           </span>
-                          <span className="text-[11px] text-slate-400">
-                            {new Date(act.createdAt).toLocaleString()}
-                          </span>
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-[11px] text-slate-400">
+                              {new Date(act.createdAt).toLocaleString()}
+                            </span>
+                            {canEdit && !isEditingThis && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingActId(act.id);
+                                    setEditingActContent(extractedRemark || "");
+                                  }}
+                                  className="rounded-md p-1 text-slate-400 hover:bg-indigo-50 hover:text-indigo-600 cursor-pointer"
+                                  title="Edit entry"
+                                >
+                                  <Pencil className="h-3.5 w-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    const ok = await confirmAction({
+                                      title: "Delete Entry",
+                                      message:
+                                        "Are you sure you want to delete this log entry permanently?",
+                                      confirmLabel: "Delete",
+                                      tone: "danger",
+                                      icon: "trash",
+                                    });
+                                    if (!ok) return;
+                                    const res = await fetch(
+                                      `/api/leads/${id}/activities/${act.id}`,
+                                      { method: "DELETE" }
+                                    );
+                                    if (res.ok) {
+                                      setActivities((prev) =>
+                                        prev.filter((a) => a.id !== act.id)
+                                      );
+                                    }
+                                  }}
+                                  className="rounded-md p-1 text-rose-500 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
+                                  title="Delete entry"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </>
+                            )}
+                          </div>
                         </div>
-                        <p className="mt-1 text-sm text-slate-700 whitespace-pre-wrap">
-                          {act.content}
-                        </p>
+
+                        {(act.meta?.fromStatus ||
+                          act.meta?.toStatus ||
+                          act.meta?.nextFollowUp ||
+                          act.meta?.channel) && (
+                          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                            {act.meta?.fromStatus && act.meta?.toStatus && (
+                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold">
+                                <span
+                                  className="rounded-md px-1.5 py-0.5"
+                                  style={{
+                                    backgroundColor: `${
+                                      fromSt?.color || "#94a3b8"
+                                    }1a`,
+                                    color: fromSt?.color || "#475569",
+                                  }}
+                                >
+                                  {fromSt?.label || act.meta.fromStatus}
+                                </span>
+                                <ArrowRight className="h-3 w-3 text-slate-400" />
+                                <span
+                                  className="rounded-md px-1.5 py-0.5"
+                                  style={{
+                                    backgroundColor: `${
+                                      toSt?.color || "#6366f1"
+                                    }1a`,
+                                    color: toSt?.color || "#4f46e5",
+                                  }}
+                                >
+                                  {toSt?.label || act.meta.toStatus}
+                                </span>
+                              </span>
+                            )}
+
+                            {act.meta?.channel && (
+                              <span className="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold capitalize text-indigo-700">
+                                {act.meta.channel === "chat"
+                                  ? "Chat / WhatsApp"
+                                  : act.meta.channel}
+                              </span>
+                            )}
+
+                            {act.meta?.nextFollowUp && (
+                              <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700">
+                                <CalendarClock className="h-3 w-3" />
+                                Follow-up:{" "}
+                                {new Date(
+                                  act.meta.nextFollowUp
+                                ).toLocaleString("en-US", {
+                                  month: "short",
+                                  day: "numeric",
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                                })}
+                              </span>
+                            )}
+                          </div>
+                        )}
+
+                        {isEditingThis ? (
+                          <div className="mt-2 space-y-2">
+                            <textarea
+                              rows={2}
+                              value={editingActContent}
+                              onChange={(e) =>
+                                setEditingActContent(e.target.value)
+                              }
+                              placeholder="Enter remark..."
+                              className="w-full rounded-lg border border-indigo-300 bg-white px-2.5 py-1.5 text-sm focus:outline-none"
+                            />
+                            <div className="flex justify-end gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingActId(null);
+                                  setEditingActContent("");
+                                }}
+                                className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
+                              >
+                                Cancel
+                              </button>
+                              <button
+                                type="button"
+                                disabled={
+                                  savingActEdit || !editingActContent.trim()
+                                }
+                                onClick={async () => {
+                                  setSavingActEdit(true);
+                                  try {
+                                    const res = await fetch(
+                                      `/api/leads/${id}/activities/${act.id}`,
+                                      {
+                                        method: "PATCH",
+                                        headers: {
+                                          "Content-Type": "application/json",
+                                        },
+                                        body: JSON.stringify({
+                                          content: editingActContent.trim(),
+                                        }),
+                                      }
+                                    );
+                                    if (res.ok) {
+                                      const data = await res.json();
+                                      setActivities((prev) =>
+                                        prev.map((a) =>
+                                          a.id === act.id ? data.activity : a
+                                        )
+                                      );
+                                      setEditingActId(null);
+                                      setEditingActContent("");
+                                    }
+                                  } finally {
+                                    setSavingActEdit(false);
+                                  }
+                                }}
+                                className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50 cursor-pointer"
+                              >
+                                <Check className="h-3 w-3" />
+                                {savingActEdit ? "Saving..." : "Save"}
+                              </button>
+                            </div>
+                          </div>
+                        ) : extractedRemark ? (
+                          <p className="mt-1.5 text-sm text-slate-700 whitespace-pre-wrap">
+                            {(act.type === "status_change" ||
+                              act.meta?.isFollowUp) && (
+                              <span className="font-semibold text-slate-900">
+                                Remark:{" "}
+                              </span>
+                            )}
+                            {extractedRemark}
+                          </p>
+                        ) : null}
                       </div>
                     </div>
                   );
@@ -364,6 +608,14 @@ export default function LeadDetailPage({ params }) {
         open={editOpen}
         onClose={() => setEditOpen(false)}
         initialLead={lead}
+        onSaved={() => fetchDetail()}
+      />
+
+      <StatusFollowUpModal
+        open={statusModal.open}
+        lead={lead}
+        targetStatus={statusModal.targetStatus}
+        onClose={() => setStatusModal({ open: false, targetStatus: "" })}
         onSaved={() => fetchDetail()}
       />
     </div>

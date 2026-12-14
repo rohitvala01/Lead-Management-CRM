@@ -111,13 +111,13 @@ export default function LeadModal({ open, onClose, onSaved, initialLead = null }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 flex justify-end">
       <div
-        className="fixed inset-0 bg-slate-900/45 backdrop-blur-xs"
+        className="fixed inset-0 bg-slate-900/45 backdrop-blur-[2px]"
         onClick={onClose}
       />
-      <div className="relative z-10 max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl border border-slate-200">
-        <div className="flex items-center justify-between border-b border-slate-100 pb-4 mb-5">
+      <aside className="relative z-10 flex h-full w-full max-w-2xl flex-col bg-white shadow-2xl border-l border-slate-200">
+        <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/70 px-4 py-3.5 sm:px-6 sm:py-4">
           <div>
             <h2 className="text-lg font-bold text-slate-900">
               {initialLead ? "Edit Lead" : "Add New Lead"}
@@ -127,20 +127,23 @@ export default function LeadModal({ open, onClose, onSaved, initialLead = null }
             </p>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+            className="rounded-xl p-2 text-slate-400 hover:bg-slate-200/60 hover:text-slate-700 transition-colors cursor-pointer"
+            aria-label="Close panel"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        {error && (
-          <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-700">
-            {error}
-          </div>
-        )}
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+          {error && (
+            <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-700">
+              {error}
+            </div>
+          )}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
@@ -343,24 +346,25 @@ export default function LeadModal({ open, onClose, onSaved, initialLead = null }
             />
           </div>
 
-          <div className="flex items-center justify-end gap-3 border-t border-slate-100 pt-4">
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className="rounded-xl bg-indigo-600 px-5 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60 cursor-pointer"
-            >
-              {saving ? "Saving..." : initialLead ? "Save Changes" : "Create Lead"}
-            </button>
-          </div>
-        </form>
-      </div>
+            <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5 border-t border-slate-100 pt-4">
+              <button
+                type="button"
+                onClick={onClose}
+                className="w-full sm:w-auto rounded-xl border border-slate-200 px-4 py-2.5 sm:py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className="w-full sm:w-auto rounded-xl bg-indigo-600 px-5 py-2.5 sm:py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60 cursor-pointer"
+              >
+                {saving ? "Saving..." : initialLead ? "Save Changes" : "Create Lead"}
+              </button>
+            </div>
+          </form>
+        </div>
+      </aside>
     </div>
   );
 }

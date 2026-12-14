@@ -4,6 +4,7 @@ import Notification from "@/models/Notification";
 import Lead from "@/models/Lead";
 import { connectDB } from "@/lib/db";
 import { ensureDefaultSettings } from "@/lib/seed";
+import { sendWebPushToUsers } from "@/lib/webPush";
 
 // Persist emitter across Next.js hot reloads in development
 const globalForNotify = globalThis;
@@ -144,6 +145,14 @@ export async function createNotifications({
   );
 
   emitNotificationUpdate(uniqueIds);
+
+  // Fire-and-forget Web Push for background/lockscreen mobile alerts
+  sendWebPushToUsers(uniqueIds, {
+    title,
+    body: message,
+    url: leadId ? `/leads/${leadId}` : "/dashboard",
+    tag: `zokep-${type}-${leadId || "general"}`,
+  }).catch(() => {});
 }
 
 export async function getActiveAdminIds(workspaceId = null) {
