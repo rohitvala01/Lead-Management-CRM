@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Plus, GripVertical } from "lucide-react";
 import { useCrm } from "@/context/CrmContext";
 import LeadModal from "@/components/LeadModal";
+import { KanbanSkeleton } from "@/components/Skeleton";
 
 export default function KanbanPage() {
   const { user, settings } = useCrm();
@@ -77,9 +78,7 @@ export default function KanbanPage() {
       </div>
 
       {loading ? (
-        <div className="py-12 text-center text-slate-500">
-          Loading pipeline board...
-        </div>
+        <KanbanSkeleton stages={4} />
       ) : (
         <div className="space-y-4">
           {statuses.map((col) => {

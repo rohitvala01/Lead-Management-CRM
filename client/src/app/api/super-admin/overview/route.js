@@ -28,21 +28,12 @@ export async function GET() {
         .lean(),
     ]);
 
-    // Count sub-users per parent user, and only show top-level main users in All Users table
+    // Count sub-users per workspace/parent user, and only show top-level main users in All Users table
     const subCountByParent = {};
-    const adminByCompany = {};
     for (const u of allUsers) {
-      if (!u.createdBy && u.role === "admin" && u.companyName) {
-        adminByCompany[u.companyName] = u._id.toString();
-      }
-    }
-    for (const u of allUsers) {
-      if (u.createdBy) {
-        const pid = u.createdBy.toString();
-        subCountByParent[pid] = (subCountByParent[pid] || 0) + 1;
-      } else if (u.role !== "admin" && u.companyName && adminByCompany[u.companyName]) {
-        const pid = adminByCompany[u.companyName];
-        subCountByParent[pid] = (subCountByParent[pid] || 0) + 1;
+      const parentId = u.workspaceId?.toString() || u.createdBy?.toString();
+      if (parentId && parentId !== u._id.toString()) {
+        subCountByParent[parentId] = (subCountByParent[parentId] || 0) + 1;
       }
     }
 

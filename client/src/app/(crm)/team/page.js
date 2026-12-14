@@ -6,6 +6,7 @@ import { useCrm } from "@/context/CrmContext";
 import { useConfirm } from "@/context/ConfirmContext";
 import TeamDrawer from "@/components/TeamDrawer";
 import LuxurySelect from "@/components/LuxurySelect";
+import { TableRowsSkeleton } from "@/components/Skeleton";
 
 export default function TeamPage() {
   const { user, refreshAll } = useCrm();
@@ -136,11 +137,7 @@ export default function TeamPage() {
             </thead>
             <tbody className="divide-y divide-slate-100">
               {loading ? (
-                <tr>
-                  <td colSpan={5} className="py-10 text-center text-slate-400">
-                    Loading team...
-                  </td>
-                </tr>
+                <TableRowsSkeleton rows={5} cols={5} />
               ) : (
                 members.map((m) => (
                   <tr key={m.id} className="hover:bg-slate-50/60">

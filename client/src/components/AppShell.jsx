@@ -23,6 +23,7 @@ import { useConfirm } from "@/context/ConfirmContext";
 import { useTheme } from "@/context/ThemeContext";
 import FollowUpNotifier from "@/components/FollowUpNotifier";
 import CrmLogo from "@/components/CrmLogo";
+import { AppShellSkeleton } from "@/components/Skeleton";
 
 const ROLE_BADGE_STYLES = {
   admin: "bg-indigo-50 text-indigo-700 border-indigo-200",
@@ -78,16 +79,7 @@ export default function AppShell({ children }) {
   };
 
   if (loading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50">
-        <div className="flex flex-col items-center gap-3">
-          <div className="h-9 w-9 animate-spin rounded-full border-4 border-indigo-600 border-t-transparent" />
-          <p className="text-sm font-medium text-slate-500">
-            Loading workspace...
-          </p>
-        </div>
-      </div>
-    );
+    return <AppShellSkeleton />;
   }
 
   const navItems = [

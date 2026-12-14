@@ -20,6 +20,7 @@ import { useConfirm } from "@/context/ConfirmContext";
 import LeadModal from "@/components/LeadModal";
 import LeadDrawer from "@/components/LeadDrawer";
 import LuxurySelect from "@/components/LuxurySelect";
+import { TableRowsSkeleton } from "@/components/Skeleton";
 
 const PRIORITY_STYLES = {
   low: "bg-emerald-50 text-emerald-700 border-emerald-200",
@@ -488,11 +489,7 @@ function LeadsContent() {
             </thead>
             <tbody className="divide-y divide-slate-100">
               {loading ? (
-                <tr>
-                  <td colSpan={13} className="py-10 text-center text-slate-400">
-                    Loading leads...
-                  </td>
-                </tr>
+                <TableRowsSkeleton rows={7} cols={canAssign ? 13 : 12} />
               ) : sortedLeads.length === 0 ? (
                 <tr>
                   <td colSpan={13} className="py-12 text-center text-slate-500">

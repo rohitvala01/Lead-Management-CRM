@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
+import mongoose from "mongoose";
 import { connectDB } from "@/lib/db";
 import User from "@/models/User";
 import { getAuthUser, hasRole } from "@/lib/auth";
@@ -12,6 +13,9 @@ export async function PATCH(request, { params }) {
     }
 
     const { id } = await params;
+    if (!mongoose.isValidObjectId(id)) {
+      return NextResponse.json({ error: "Invalid user ID" }, { status: 400 });
+    }
     const isSelf = authUser.id === id;
 
     if (!isSelf && !hasRole(authUser.role, ["admin"])) {
@@ -21,7 +25,16 @@ export async function PATCH(request, { params }) {
     const body = await request.json();
     await connectDB();
 
-    const user = await User.findById(id);
+    const user = isSelf
+      ? await User.findById(id)
+      : await User.findOne({
+          _id: id,
+          $or: [
+            { workspaceId: authUser.workspaceId },
+            { _id: authUser.workspaceId },
+            { createdBy: authUser.workspaceId },
+          ],
+        });
     if (!user) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
@@ -77,6 +90,9 @@ export async function DELETE(request, { params }) {
     }
 
     const { id } = await params;
+    if (!mongoose.isValidObjectId(id)) {
+      return NextResponse.json({ error: "Invalid user ID" }, { status: 400 });
+    }
     if (authUser.id === id) {
       return NextResponse.json(
         { error: "You cannot delete your own account" },
@@ -85,7 +101,16 @@ export async function DELETE(request, { params }) {
     }
 
     await connectDB();
-    await User.findByIdAndDelete(id);
+    const deleted = await User.findOneAndDelete({
+      _id: id,
+      $or: [
+        { workspaceId: authUser.workspaceId },
+        { createdBy: authUser.workspaceId },
+      ],
+    });
+    if (!deleted) {
+      return NextResponse.json({ error: "User not found" }, { status: 404 });
+    }
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("DELETE user error:", error);

@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import bcrypt from "bcryptjs";
+import mongoose from "mongoose";
 import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/db";
 import { getSuperAdmin } from "@/lib/superAdminAuth";
@@ -18,6 +19,9 @@ export async function GET(request, { params }) {
     }
 
     const { id } = await params;
+    if (!mongoose.isValidObjectId(id)) {
+      return NextResponse.json({ error: "Invalid user ID" }, { status: 400 });
+    }
     await connectDB();
 
     const user = await User.findById(id).select("+visiblePassword").lean();
@@ -25,15 +29,10 @@ export async function GET(request, { params }) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
 
-    const subUserQuery = user.companyName
-      ? {
-          _id: { $ne: user._id },
-          $or: [
-            { createdBy: id },
-            { role: { $ne: "admin" }, companyName: user.companyName },
-          ],
-        }
-      : { createdBy: id };
+    const subUserQuery = {
+      _id: { $ne: user._id },
+      $or: [{ workspaceId: id }, { createdBy: id }],
+    };
 
     const subUsers = await User.find(subUserQuery)
       .select("+visiblePassword")
@@ -43,6 +42,7 @@ export async function GET(request, { params }) {
     const scopeUserIds = [user._id, ...subUsers.map((s) => s._id)];
     const leadScopeQuery = {
       $or: [
+        { workspaceId: user._id },
         { assignedTo: { $in: scopeUserIds } },
         { createdBy: { $in: scopeUserIds } },
       ],
@@ -59,7 +59,12 @@ export async function GET(request, { params }) {
       Lead.countDocuments({ ...leadScopeQuery, status: "won" }),
       Lead.countDocuments({ ...leadScopeQuery, status: "lost" }),
       Lead.find(leadScopeQuery).sort({ createdAt: -1 }).limit(10).lean(),
-      Integration.countDocuments({ assignedTo: { $in: scopeUserIds } }),
+      Integration.countDocuments({
+        $or: [
+          { workspaceId: user._id },
+          { assignedTo: { $in: scopeUserIds } },
+        ],
+      }),
     ]);
 
     const userLeadIds = (
@@ -154,9 +159,15 @@ export async function PATCH(request, { params }) {
 
     if (body.isActive !== undefined) {
       user.isActive = Boolean(body.isActive);
-      // If deactivating main user, also deactivate their sub-users
+      // If deactivating main user, also deactivate all sub-users in their workspace
       if (!user.isActive) {
-        await User.updateMany({ createdBy: id }, { $set: { isActive: false } });
+        await User.updateMany(
+          {
+            _id: { $ne: user._id },
+            $or: [{ workspaceId: id }, { createdBy: id }],
+          },
+          { $set: { isActive: false } }
+        );
       }
     }
 
@@ -174,6 +185,13 @@ export async function PATCH(request, { params }) {
     if (body.expireDemoNow) {
       user.isActive = false;
       user.demoExpiresAt = new Date(Date.now() - 1000);
+      await User.updateMany(
+        {
+          _id: { $ne: user._id },
+          $or: [{ workspaceId: id }, { createdBy: id }],
+        },
+        { $set: { isActive: false } }
+      );
     }
 
     if (body.plan !== undefined) {
@@ -229,25 +247,28 @@ export async function DELETE(request, { params }) {
     }
 
     const { id } = await params;
+    if (!mongoose.isValidObjectId(id)) {
+      return NextResponse.json({ error: "Invalid user ID" }, { status: 400 });
+    }
     await connectDB();
 
     const targetUser = await User.findById(id).lean();
-    const subUserQuery = targetUser?.companyName
-      ? {
-          _id: { $ne: targetUser._id },
-          $or: [
-            { createdBy: id },
-            { role: { $ne: "admin" }, companyName: targetUser.companyName },
-          ],
-        }
-      : { createdBy: id };
+    if (!targetUser) {
+      return NextResponse.json({ error: "User not found" }, { status: 404 });
+    }
+
+    const subUserQuery = {
+      _id: { $ne: targetUser._id },
+      $or: [{ workspaceId: id }, { createdBy: id }],
+    };
 
     const subUsers = await User.find(subUserQuery).select("_id").lean();
-    const allUserIds = [id, ...subUsers.map((s) => s._id)];
+    const allUserIds = [targetUser._id, ...subUsers.map((s) => s._id)];
 
     const leadIds = (
       await Lead.find({
         $or: [
+          { workspaceId: targetUser._id },
           { assignedTo: { $in: allUserIds } },
           { createdBy: { $in: allUserIds } },
         ],
@@ -259,13 +280,24 @@ export async function DELETE(request, { params }) {
     await Promise.all([
       Activity.deleteMany({
         $or: [
+          { workspaceId: targetUser._id },
           { performedBy: { $in: allUserIds } },
           ...(leadIds.length > 0 ? [{ lead: { $in: leadIds } }] : []),
         ],
       }),
-      Notification.deleteMany({ recipient: { $in: allUserIds } }),
+      Notification.deleteMany({
+        $or: [
+          { workspaceId: targetUser._id },
+          { recipient: { $in: allUserIds } },
+        ],
+      }),
       Lead.deleteMany({ _id: { $in: leadIds } }),
-      Integration.deleteMany({ assignedTo: { $in: allUserIds } }),
+      Integration.deleteMany({
+        $or: [
+          { workspaceId: targetUser._id },
+          { assignedTo: { $in: allUserIds } },
+        ],
+      }),
       SubscriptionOrder.deleteMany({ user: { $in: allUserIds } }),
       User.deleteMany({ _id: { $in: allUserIds } }),
     ]);

@@ -32,6 +32,7 @@ import {
   UserPlus,
   AlertCircle,
 } from "lucide-react";
+import { AdminOverviewSkeleton, Skeleton } from "@/components/Skeleton";
 
 function formatRemaining(expiresAt) {
   if (!expiresAt) return "—";
@@ -482,10 +483,7 @@ export default function SuperAdminDashboard() {
         </div>
 
         {loading ? (
-          <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-white p-12 text-center text-sm text-slate-500">
-            <div className="h-7 w-7 animate-spin rounded-full border-3 border-indigo-600 border-t-transparent" />
-            <span>Loading Super Admin data...</span>
-          </div>
+          <AdminOverviewSkeleton />
         ) : (
           <>
             {/* OVERVIEW TAB */}
@@ -1269,8 +1267,14 @@ export default function SuperAdminDashboard() {
                         User Dashboard Overview
                       </h4>
                       {drawerLoading ? (
-                        <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-center text-xs text-slate-400">
-                          Loading workspace dashboard &amp; sub-users...
+                        <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4 animate-pulse">
+                          <div className="grid grid-cols-3 gap-2.5">
+                            <Skeleton className="h-14 w-full rounded-xl" />
+                            <Skeleton className="h-14 w-full rounded-xl" />
+                            <Skeleton className="h-14 w-full rounded-xl" />
+                          </div>
+                          <Skeleton className="h-10 w-full rounded-xl" />
+                          <Skeleton className="h-10 w-full rounded-xl" />
                         </div>
                       ) : (
                         <>

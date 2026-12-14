@@ -20,6 +20,7 @@ import { useCrm } from "@/context/CrmContext";
 import { useConfirm } from "@/context/ConfirmContext";
 import LeadModal from "@/components/LeadModal";
 import LuxurySelect from "@/components/LuxurySelect";
+import { LeadDetailSkeleton } from "@/components/Skeleton";
 
 const ACTIVITY_ICONS = {
   note: MessageSquare,
@@ -109,11 +110,7 @@ export default function LeadDetailPage({ params }) {
   };
 
   if (loading) {
-    return (
-      <div className="py-12 text-center text-slate-500">
-        Loading lead details...
-      </div>
-    );
+    return <LeadDetailSkeleton />;
   }
 
   if (!lead) return null;

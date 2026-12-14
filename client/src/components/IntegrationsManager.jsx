@@ -26,6 +26,7 @@ import { useCrm } from "@/context/CrmContext";
 import { useConfirm } from "@/context/ConfirmContext";
 import LuxurySelect from "@/components/LuxurySelect";
 import { PLATFORM_DEFINITIONS } from "@/lib/integrationPlatforms";
+import { IntegrationsSkeleton } from "@/components/Skeleton";
 
 export default function IntegrationsManager() {
   const { settings, users } = useCrm();
@@ -451,9 +452,7 @@ export default function IntegrationsManager() {
 
       {/* Platform Cards */}
       {loading ? (
-        <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-400">
-          Loading platform integrations...
-        </div>
+        <IntegrationsSkeleton count={5} />
       ) : (
         <div className="space-y-4">
           {filteredPlatforms.map((plat) => {

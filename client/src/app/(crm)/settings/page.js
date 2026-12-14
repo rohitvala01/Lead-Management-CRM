@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { useCrm } from "@/context/CrmContext";
 import LuxurySelect from "@/components/LuxurySelect";
+import { SettingsSkeleton } from "@/components/Skeleton";
 
 const INDUSTRIES = [
   "IT & Software",
@@ -54,7 +55,7 @@ export default function SettingsPage() {
     }
   }, [settings]);
 
-  if (!form) return null;
+  if (!form) return <SettingsSkeleton />;
 
   const handleSave = async (e) => {
     e.preventDefault();

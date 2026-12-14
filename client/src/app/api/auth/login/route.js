@@ -54,8 +54,8 @@ export async function POST(request) {
 
     if (!user) {
       return NextResponse.json(
-        { error: "Invalid email or password" },
-        { status: 401 }
+        { error: "Account does not exist. Please check your email or contact your administrator." },
+        { status: 404 }
       );
     }
 

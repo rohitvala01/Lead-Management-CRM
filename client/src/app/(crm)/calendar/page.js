@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { useCrm } from "@/context/CrmContext";
 import LeadDrawer from "@/components/LeadDrawer";
+import { CalendarSkeleton } from "@/components/Skeleton";
 import LuxurySelect from "@/components/LuxurySelect";
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -580,9 +581,7 @@ export default function CalendarPage() {
       </div>
 
       {loading ? (
-        <div className="rounded-2xl border border-slate-200 bg-white py-16 text-center text-sm text-slate-500">
-          Loading scheduled follow-ups...
-        </div>
+        <CalendarSkeleton />
       ) : viewMode === "calendar" ? (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
           {/* Monthly Grid */}

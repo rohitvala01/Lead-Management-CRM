@@ -110,6 +110,12 @@ export async function POST(request) {
     const color =
       AVATAR_COLORS[Math.floor(Math.random() * AVATAR_COLORS.length)];
 
+    const isDemoWorkspace = Boolean(authUser.isDemo);
+    const demoExpiresAt =
+      isDemoWorkspace && authUser.demoExpiresAt
+        ? new Date(authUser.demoExpiresAt)
+        : null;
+
     const newUser = await User.create({
       name: name.trim(),
       email: email.toLowerCase().trim(),
@@ -121,6 +127,8 @@ export async function POST(request) {
       avatarColor: color,
       companyName: authUser.companyName || "",
       createdBy: authUser.id,
+      isDemo: isDemoWorkspace,
+      demoExpiresAt,
     });
 
     // Ensure createdBy, workspaceId & companyName are persisted even if Mongoose model was hot-cached
@@ -131,6 +139,8 @@ export async function POST(request) {
           createdBy: new mongoose.Types.ObjectId(authUser.id),
           workspaceId: new mongoose.Types.ObjectId(authUser.workspaceId),
           companyName: authUser.companyName || "",
+          isDemo: isDemoWorkspace,
+          demoExpiresAt,
         },
       }
     );
