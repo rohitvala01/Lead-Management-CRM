@@ -1,12 +1,21 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import dynamic from "next/dynamic";
 import { Plus, GripVertical, ChevronDown, ChevronRight, ArrowRightLeft } from "lucide-react";
 import { useCrm } from "@/context/CrmContext";
-import LeadModal from "@/components/LeadModal";
-import LeadDrawer from "@/components/LeadDrawer";
 import { KanbanSkeleton } from "@/components/Skeleton";
-import StatusFollowUpModal from "@/components/StatusFollowUpModal";
+
+const LeadModal = dynamic(() => import("@/components/LeadModal"), {
+  ssr: false,
+});
+const LeadDrawer = dynamic(() => import("@/components/LeadDrawer"), {
+  ssr: false,
+});
+const StatusFollowUpModal = dynamic(
+  () => import("@/components/StatusFollowUpModal"),
+  { ssr: false }
+);
 
 export default function KanbanPage() {
   const { user, settings } = useCrm();

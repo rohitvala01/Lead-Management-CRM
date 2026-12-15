@@ -12,9 +12,11 @@ import {
   AlertCircle,
 } from "lucide-react";
 import CrmLogo from "@/components/CrmLogo";
+import { useToast } from "@/context/ToastContext";
 
 export default function LoginPage() {
   const router = useRouter();
+  const { toastSuccess, withLoader } = useToast();
   const [submitting, setSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
@@ -69,23 +71,24 @@ export default function LoginPage() {
     setSubmitting(true);
 
     try {
-      const res = await fetch("/api/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
-      });
+      await withLoader(async () => {
+        const res = await fetch("/api/auth/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(form),
+        });
 
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || "Invalid email or password");
-        setSubmitting(false);
-        return;
-      }
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || "Invalid email or password");
+        }
 
-      router.push(data.redirectTo || "/dashboard");
-      router.refresh();
-    } catch {
-      setError("Network error. Please try again.");
+        toastSuccess("Welcome back! Redirecting to dashboard...", "Signed In");
+        router.push(data.redirectTo || "/dashboard");
+        router.refresh();
+      }, "Signing in...");
+    } catch (err) {
+      setError(err?.message || "Network error. Please try again.");
       setSubmitting(false);
     }
   };

@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback, useMemo, Suspense } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import {
   Plus,
@@ -19,14 +20,24 @@ import {
   Mail,
   Building2,
   User,
+  Loader2,
 } from "lucide-react";
 import { useCrm } from "@/context/CrmContext";
 import { useConfirm } from "@/context/ConfirmContext";
-import LeadModal from "@/components/LeadModal";
-import LeadDrawer from "@/components/LeadDrawer";
+import { useToast } from "@/context/ToastContext";
 import LuxurySelect from "@/components/LuxurySelect";
 import { TableRowsSkeleton } from "@/components/Skeleton";
-import StatusFollowUpModal from "@/components/StatusFollowUpModal";
+
+const LeadModal = dynamic(() => import("@/components/LeadModal"), {
+  ssr: false,
+});
+const LeadDrawer = dynamic(() => import("@/components/LeadDrawer"), {
+  ssr: false,
+});
+const StatusFollowUpModal = dynamic(
+  () => import("@/components/StatusFollowUpModal"),
+  { ssr: false }
+);
 
 const PRIORITY_STYLES = {
   low: "bg-emerald-50 text-emerald-700 border-emerald-200",
@@ -90,6 +101,7 @@ function LeadsContent() {
   const searchParams = useSearchParams();
   const { user, settings, users } = useCrm();
   const confirmAction = useConfirm();
+  const { toastSuccess, toastError, withLoader } = useToast();
 
   const [leads, setLeads] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -106,6 +118,8 @@ function LeadsContent() {
   });
   const [selectedIds, setSelectedIds] = useState([]);
   const [importing, setImporting] = useState(false);
+  const [rowLoading, setRowLoading] = useState({});
+  const [bulkLoading, setBulkLoading] = useState(null);
 
   const [sortConfig, setSortConfig] = useState({
     key: "createdAt",
@@ -277,15 +291,59 @@ function LeadsContent() {
   const canAssign = user?.role === "admin";
 
   const handleQuickUpdate = async (leadId, patch) => {
-    const res = await fetch(`/api/leads/${leadId}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(patch),
-    });
-    if (res.ok) {
-      const { lead } = await res.json();
-      setLeads((prev) => prev.map((l) => (l.id === leadId ? lead : l)));
-      window.dispatchEvent(new Event("crm:refresh-reminders"));
+    const actionKey =
+      "assignedTo" in patch
+        ? "assign"
+        : "priority" in patch
+        ? "priority"
+        : "update";
+    const loadingLabel =
+      actionKey === "assign"
+        ? "Assigning lead..."
+        : actionKey === "priority"
+        ? "Updating priority..."
+        : "Updating lead...";
+
+    setRowLoading((prev) => ({ ...prev, [leadId]: actionKey }));
+    try {
+      await withLoader(async () => {
+        const res = await fetch(`/api/leads/${leadId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(patch),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error || "Failed to update lead");
+        }
+        setLeads((prev) => prev.map((l) => (l.id === leadId ? data.lead : l)));
+        window.dispatchEvent(new Event("crm:refresh-reminders"));
+
+        if (actionKey === "assign") {
+          const assigneeName = data.lead?.assignedTo?.name;
+          toastSuccess(
+            assigneeName
+              ? `Lead assigned to ${assigneeName}`
+              : "Lead marked as Unassigned",
+            "Lead Assignment"
+          );
+        } else if (actionKey === "priority") {
+          toastSuccess(
+            `Priority updated to ${patch.priority}`,
+            "Lead Updated"
+          );
+        } else {
+          toastSuccess("Lead updated successfully");
+        }
+      }, loadingLabel);
+    } catch {
+      // Error toast already handled by withLoader
+    } finally {
+      setRowLoading((prev) => {
+        const next = { ...prev };
+        delete next[leadId];
+        return next;
+      });
     }
   };
 
@@ -299,19 +357,37 @@ function LeadsContent() {
     });
     if (!ok) return;
 
-    const res = await fetch(`/api/leads/${leadId}`, { method: "DELETE" });
-    if (res.ok) {
-      setLeads((prev) => prev.filter((l) => l.id !== leadId));
-      window.dispatchEvent(new Event("crm:refresh-reminders"));
+    setRowLoading((prev) => ({ ...prev, [leadId]: "delete" }));
+    try {
+      await withLoader(async () => {
+        const res = await fetch(`/api/leads/${leadId}`, { method: "DELETE" });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error || "Failed to delete lead");
+        }
+        setLeads((prev) => prev.filter((l) => l.id !== leadId));
+        setSelectedIds((prev) => prev.filter((id) => id !== leadId));
+        window.dispatchEvent(new Event("crm:refresh-reminders"));
+        toastSuccess("Lead deleted successfully", "Lead Deleted");
+      }, "Deleting lead...");
+    } catch {
+      // Error toast already handled by withLoader
+    } finally {
+      setRowLoading((prev) => {
+        const next = { ...prev };
+        delete next[leadId];
+        return next;
+      });
     }
   };
 
   const handleBulkDelete = async () => {
     if (!selectedIds.length) return;
+    const count = selectedIds.length;
     const ok = await confirmAction({
       title: "Delete Selected Leads",
-      message: `Are you sure you want to permanently delete ${selectedIds.length} selected lead${
-        selectedIds.length === 1 ? "" : "s"
+      message: `Are you sure you want to permanently delete ${count} selected lead${
+        count === 1 ? "" : "s"
       }?`,
       confirmLabel: "Delete All",
       tone: "danger",
@@ -319,51 +395,84 @@ function LeadsContent() {
     });
     if (!ok) return;
 
-    const res = await fetch("/api/leads/bulk", {
-      method: "DELETE",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ leadIds: selectedIds }),
-    });
-    if (res.ok) {
-      setLeads((prev) => prev.filter((l) => !selectedIds.includes(l.id)));
-      setSelectedIds([]);
-      window.dispatchEvent(new Event("crm:refresh-reminders"));
+    setBulkLoading("delete");
+    try {
+      await withLoader(async () => {
+        const res = await fetch("/api/leads/bulk", {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ leadIds: selectedIds }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error || "Failed to delete selected leads");
+        }
+        setLeads((prev) => prev.filter((l) => !selectedIds.includes(l.id)));
+        setSelectedIds([]);
+        window.dispatchEvent(new Event("crm:refresh-reminders"));
+        toastSuccess(
+          `${count} lead${count === 1 ? "" : "s"} deleted successfully`,
+          "Bulk Delete"
+        );
+      }, `Deleting ${count} lead${count === 1 ? "" : "s"}...`);
+    } catch {
+      // Error toast already handled by withLoader
+    } finally {
+      setBulkLoading(null);
     }
   };
 
   const handleBulkAssign = async (assigneeId) => {
     if (!selectedIds.length) return;
     const targetId = assigneeId === "unassigned" ? null : assigneeId;
-    const res = await fetch("/api/leads/bulk", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        leadIds: selectedIds,
-        assignedTo: targetId,
-      }),
-    });
-    if (res.ok) {
-      const assignedUser = targetId
-        ? users.find((u) => u.id === targetId) || null
-        : null;
-      setLeads((prev) =>
-        prev.map((l) =>
-          selectedIds.includes(l.id)
-            ? {
-                ...l,
-                assignedTo: assignedUser
-                  ? {
-                      id: assignedUser.id,
-                      name: assignedUser.name,
-                      role: assignedUser.role,
-                    }
-                  : null,
-              }
-            : l
-        )
-      );
-      setSelectedIds([]);
-      window.dispatchEvent(new Event("crm:refresh-reminders"));
+    const count = selectedIds.length;
+    setBulkLoading("assign");
+    try {
+      await withLoader(async () => {
+        const res = await fetch("/api/leads/bulk", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            leadIds: selectedIds,
+            assignedTo: targetId,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error || "Failed to assign selected leads");
+        }
+        const assignedUser = targetId
+          ? users.find((u) => u.id === targetId) || null
+          : null;
+        setLeads((prev) =>
+          prev.map((l) =>
+            selectedIds.includes(l.id)
+              ? {
+                  ...l,
+                  assignedTo: assignedUser
+                    ? {
+                        id: assignedUser.id,
+                        name: assignedUser.name,
+                        role: assignedUser.role,
+                      }
+                    : null,
+                }
+              : l
+          )
+        );
+        setSelectedIds([]);
+        window.dispatchEvent(new Event("crm:refresh-reminders"));
+        toastSuccess(
+          assignedUser
+            ? `${count} lead${count === 1 ? "" : "s"} assigned to ${assignedUser.name}`
+            : `${count} lead${count === 1 ? "" : "s"} marked as Unassigned`,
+          "Bulk Assignment"
+        );
+      }, `Assigning ${count} lead${count === 1 ? "" : "s"}...`);
+    } catch {
+      // Error toast already handled by withLoader
+    } finally {
+      setBulkLoading(null);
     }
   };
 
@@ -407,6 +516,7 @@ function LeadsContent() {
     a.download = `leads-export-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
+    toastSuccess(`Exported ${sortedLeads.length} leads to CSV`, "Export Complete");
   };
 
   const handleImportCsv = async (e) => {
@@ -414,35 +524,47 @@ function LeadsContent() {
     if (!file) return;
     setImporting(true);
     try {
-      const text = await file.text();
-      const lines = text.split(/\r?\n/).filter((l) => l.trim());
-      if (lines.length < 2) return;
-      const headers = lines[0]
-        .split(",")
-        .map((h) => h.replace(/"/g, "").trim().toLowerCase());
-
-      for (let i = 1; i < lines.length; i++) {
-        const cols = lines[i]
+      await withLoader(async () => {
+        const text = await file.text();
+        const lines = text.split(/\r?\n/).filter((l) => l.trim());
+        if (lines.length < 2) {
+          throw new Error("CSV file has no data rows to import");
+        }
+        const headers = lines[0]
           .split(",")
-          .map((c) => c.replace(/^"|"$/g, "").trim());
-        const row = {};
-        headers.forEach((h, idx) => {
-          row[h] = cols[idx] || "";
-        });
-        if (!row.name) continue;
-        await fetch("/api/leads", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            name: row.name,
-            email: row.email || "",
-            phone: row.phone || "",
-            company: row.company || "",
-            source: row.source || "Website",
-          }),
-        });
-      }
-      fetchLeads();
+          .map((h) => h.replace(/"/g, "").trim().toLowerCase());
+
+        let importedCount = 0;
+        for (let i = 1; i < lines.length; i++) {
+          const cols = lines[i]
+            .split(",")
+            .map((c) => c.replace(/^"|"$/g, "").trim());
+          const row = {};
+          headers.forEach((h, idx) => {
+            row[h] = cols[idx] || "";
+          });
+          if (!row.name) continue;
+          const res = await fetch("/api/leads", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              name: row.name,
+              email: row.email || "",
+              phone: row.phone || "",
+              company: row.company || "",
+              source: row.source || "Website",
+            }),
+          });
+          if (res.ok) importedCount++;
+        }
+        await fetchLeads();
+        toastSuccess(
+          `Imported ${importedCount} lead${importedCount === 1 ? "" : "s"} from CSV`,
+          "Import Complete"
+        );
+      }, "Importing CSV leads...");
+    } catch {
+      // Error toast already handled
     } finally {
       setImporting(false);
       e.target.value = "";
@@ -701,14 +823,18 @@ function LeadsContent() {
             </button>
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
-            <div className="min-w-[200px]">
+            <div className="min-w-[200px] flex items-center gap-2">
+              {bulkLoading === "assign" && (
+                <Loader2 className="h-4 w-4 animate-spin text-indigo-600 shrink-0" />
+              )}
               <LuxurySelect
                 value=""
+                disabled={Boolean(bulkLoading)}
                 onChange={(val) => {
                   if (val) handleBulkAssign(val);
                 }}
                 options={[
-                  { value: "", label: "Assign selected to..." },
+                  { value: "", label: bulkLoading === "assign" ? "Assigning..." : "Assign selected to..." },
                   { value: "unassigned", label: "Unassigned" },
                   ...users
                     .filter((u) => u.role !== "admin")
@@ -721,10 +847,15 @@ function LeadsContent() {
             </div>
             <button
               onClick={handleBulkDelete}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700 transition-colors cursor-pointer"
+              disabled={Boolean(bulkLoading)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-60 transition-colors cursor-pointer"
             >
-              <Trash2 className="h-3.5 w-3.5" />
-              Delete Selected
+              {bulkLoading === "delete" ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Trash2 className="h-3.5 w-3.5" />
+              )}
+              {bulkLoading === "delete" ? "Deleting..." : "Delete Selected"}
             </button>
           </div>
         </div>
@@ -926,24 +1057,30 @@ function LeadsContent() {
                       </td>
                       <td className="px-3.5 py-3 whitespace-nowrap">
                         {canAssign ? (
-                          <LuxurySelect
-                            size="sm"
-                            value={lead.assignedTo?.id || ""}
-                            onChange={(val) =>
-                              handleQuickUpdate(lead.id, {
-                                assignedTo: val || null,
-                              })
-                            }
-                            options={[
-                              { value: "", label: "Unassigned" },
-                              ...users
-                                .filter((u) => u.role !== "admin")
-                                .map((u) => ({
-                                  value: u.id,
-                                  label: u.name,
-                                })),
-                            ]}
-                          />
+                          <div className="inline-flex items-center gap-1.5">
+                            <LuxurySelect
+                              size="sm"
+                              disabled={Boolean(rowLoading[lead.id])}
+                              value={lead.assignedTo?.id || ""}
+                              onChange={(val) =>
+                                handleQuickUpdate(lead.id, {
+                                  assignedTo: val || null,
+                                })
+                              }
+                              options={[
+                                { value: "", label: "Unassigned" },
+                                ...users
+                                  .filter((u) => u.role !== "admin")
+                                  .map((u) => ({
+                                    value: u.id,
+                                    label: u.name,
+                                  })),
+                              ]}
+                            />
+                            {rowLoading[lead.id] === "assign" && (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin text-indigo-600 shrink-0" />
+                            )}
+                          </div>
                         ) : (
                           <span className="text-xs text-slate-600">
                             {lead.assignedTo?.name || "Unassigned"}
@@ -1006,10 +1143,15 @@ function LeadsContent() {
                           {canAssign && (
                             <button
                               onClick={() => handleDelete(lead.id)}
-                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 transition-colors cursor-pointer"
+                              disabled={Boolean(rowLoading[lead.id])}
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 disabled:opacity-60 transition-colors cursor-pointer"
                               title="Delete Lead"
                             >
-                              <Trash2 className="h-4 w-4" />
+                              {rowLoading[lead.id] === "delete" ? (
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                              ) : (
+                                <Trash2 className="h-4 w-4" />
+                              )}
                             </button>
                           )}
                         </div>
@@ -1194,10 +1336,15 @@ function LeadsContent() {
                       <button
                         type="button"
                         onClick={() => handleDelete(lead.id)}
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 cursor-pointer"
+                        disabled={Boolean(rowLoading[lead.id])}
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 disabled:opacity-60 cursor-pointer"
                         title="Delete Lead"
                       >
-                        <Trash2 className="h-4 w-4" />
+                        {rowLoading[lead.id] === "delete" ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <Trash2 className="h-4 w-4" />
+                        )}
                       </button>
                     )}
                   </div>

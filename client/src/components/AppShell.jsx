@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { useCrm } from "@/context/CrmContext";
 import { useConfirm } from "@/context/ConfirmContext";
+import { useToast } from "@/context/ToastContext";
 import { useTheme } from "@/context/ThemeContext";
 import FollowUpNotifier from "@/components/FollowUpNotifier";
 import CrmLogo from "@/components/CrmLogo";
@@ -36,6 +37,7 @@ export default function AppShell({ children }) {
   const pathname = usePathname();
   const { user, settings, loading, logout } = useCrm();
   const confirmAction = useConfirm();
+  const { toastInfo, withLoader } = useToast();
   const { theme, toggleTheme } = useTheme();
   const [moreOpen, setMoreOpen] = useState(false);
   const [demoRemaining, setDemoRemaining] = useState("");
@@ -74,7 +76,10 @@ export default function AppShell({ children }) {
       icon: "logout",
     });
     if (ok) {
-      await logout();
+      await withLoader(async () => {
+        await logout();
+        toastInfo("Signed out successfully", "Signed Out");
+      }, "Signing out...");
     }
   };
 

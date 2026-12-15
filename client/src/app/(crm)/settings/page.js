@@ -18,8 +18,10 @@ import {
   KeyRound,
   Eye,
   EyeOff,
+  Loader2,
 } from "lucide-react";
 import { useCrm } from "@/context/CrmContext";
+import { useToast } from "@/context/ToastContext";
 import LuxurySelect from "@/components/LuxurySelect";
 import { SettingsSkeleton } from "@/components/Skeleton";
 
@@ -39,6 +41,7 @@ const INDUSTRIES = [
 
 export default function SettingsPage() {
   const { settings, refreshAll } = useCrm();
+  const { toastSuccess, toastError, withLoader } = useToast();
   const [form, setForm] = useState(null);
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState("");
@@ -76,16 +79,23 @@ export default function SettingsPage() {
     setSaving(true);
     setSavedMsg("");
     try {
-      const res = await fetch("/api/settings", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
-      });
-      if (res.ok) {
+      await withLoader(async () => {
+        const res = await fetch("/api/settings", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(form),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error || "Failed to save settings");
+        }
         await refreshAll();
         setSavedMsg("Settings saved successfully!");
+        toastSuccess("Settings saved successfully", "Settings Updated");
         setTimeout(() => setSavedMsg(""), 3000);
-      }
+      }, "Saving settings...");
+    } catch {
+      // Error toast handled by withLoader
     } finally {
       setSaving(false);
     }
@@ -97,41 +107,47 @@ export default function SettingsPage() {
     setPwSuccess("");
 
     if (pwForm.newPassword.trim().length < 6) {
-      setPwError("New password must be at least 6 characters.");
+      const msg = "New password must be at least 6 characters.";
+      setPwError(msg);
+      toastError(msg);
       return;
     }
     if (pwForm.newPassword !== pwForm.confirmPassword) {
-      setPwError("New password and confirm password do not match.");
+      const msg = "New password and confirm password do not match.";
+      setPwError(msg);
+      toastError(msg);
       return;
     }
 
     setPwSaving(true);
     try {
-      const res = await fetch("/api/auth/change-password", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          mode: pwMode,
-          currentPassword: pwForm.currentPassword,
-          email: pwForm.email,
-          newPassword: pwForm.newPassword,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setPwError(data.error || "Failed to update password");
-        return;
-      }
-      setPwSuccess("Password updated successfully!");
-      setPwForm({
-        currentPassword: "",
-        email: "",
-        newPassword: "",
-        confirmPassword: "",
-      });
-      setTimeout(() => setPwSuccess(""), 4000);
-    } catch {
-      setPwError("Network error while updating password.");
+      await withLoader(async () => {
+        const res = await fetch("/api/auth/change-password", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            mode: pwMode,
+            currentPassword: pwForm.currentPassword,
+            email: pwForm.email,
+            newPassword: pwForm.newPassword,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || "Failed to update password");
+        }
+        setPwSuccess("Password updated successfully!");
+        toastSuccess("Password updated successfully", "Password Changed");
+        setPwForm({
+          currentPassword: "",
+          email: "",
+          newPassword: "",
+          confirmPassword: "",
+        });
+        setTimeout(() => setPwSuccess(""), 4000);
+      }, "Updating password...");
+    } catch (err) {
+      setPwError(err?.message || "Network error while updating password.");
     } finally {
       setPwSaving(false);
     }
@@ -221,7 +237,11 @@ export default function SettingsPage() {
           disabled={saving}
           className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-indigo-700 disabled:opacity-60 transition-colors cursor-pointer self-start"
         >
-          <Save className="h-4 w-4" />
+          {saving ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <Save className="h-4 w-4" />
+          )}
           {saving ? "Saving..." : "Save Settings"}
         </button>
       </div>
