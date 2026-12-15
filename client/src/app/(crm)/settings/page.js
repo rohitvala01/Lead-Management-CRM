@@ -15,6 +15,9 @@ import {
   SlidersHorizontal,
   Plug,
   ArrowRight,
+  KeyRound,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import { useCrm } from "@/context/CrmContext";
 import LuxurySelect from "@/components/LuxurySelect";
@@ -41,6 +44,17 @@ export default function SettingsPage() {
   const [savedMsg, setSavedMsg] = useState("");
   const [newSource, setNewSource] = useState("");
   const [optionInputs, setOptionInputs] = useState({});
+  const [pwMode, setPwMode] = useState("change"); // "change" | "forgot"
+  const [pwForm, setPwForm] = useState({
+    currentPassword: "",
+    email: "",
+    newPassword: "",
+    confirmPassword: "",
+  });
+  const [showPw, setShowPw] = useState(false);
+  const [pwSaving, setPwSaving] = useState(false);
+  const [pwError, setPwError] = useState("");
+  const [pwSuccess, setPwSuccess] = useState("");
 
   useEffect(() => {
     if (settings) {
@@ -74,6 +88,52 @@ export default function SettingsPage() {
       }
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handlePasswordSubmit = async (e) => {
+    e.preventDefault();
+    setPwError("");
+    setPwSuccess("");
+
+    if (pwForm.newPassword.trim().length < 6) {
+      setPwError("New password must be at least 6 characters.");
+      return;
+    }
+    if (pwForm.newPassword !== pwForm.confirmPassword) {
+      setPwError("New password and confirm password do not match.");
+      return;
+    }
+
+    setPwSaving(true);
+    try {
+      const res = await fetch("/api/auth/change-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: pwMode,
+          currentPassword: pwForm.currentPassword,
+          email: pwForm.email,
+          newPassword: pwForm.newPassword,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setPwError(data.error || "Failed to update password");
+        return;
+      }
+      setPwSuccess("Password updated successfully!");
+      setPwForm({
+        currentPassword: "",
+        email: "",
+        newPassword: "",
+        confirmPassword: "",
+      });
+      setTimeout(() => setPwSuccess(""), 4000);
+    } catch {
+      setPwError("Network error while updating password.");
+    } finally {
+      setPwSaving(false);
     }
   };
 
@@ -598,6 +658,175 @@ export default function SettingsPage() {
         </div>
       </div>
       </form>
+
+      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
+              <KeyRound className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="text-base font-bold text-slate-900">
+                Account Security &amp; Password
+              </h2>
+              <p className="text-xs text-slate-500">
+                {pwMode === "change"
+                  ? "Update your password using your current password."
+                  : "Forgot your current password? Verify your registered email to set a new password."}
+              </p>
+            </div>
+          </div>
+          <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1 self-start sm:self-auto">
+            <button
+              type="button"
+              onClick={() => {
+                setPwMode("change");
+                setPwError("");
+                setPwSuccess("");
+              }}
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer ${
+                pwMode === "change"
+                  ? "bg-white text-indigo-700 shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              Change Password
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setPwMode("forgot");
+                setPwError("");
+                setPwSuccess("");
+              }}
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold cursor-pointer ${
+                pwMode === "forgot"
+                  ? "bg-white text-indigo-700 shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              Forgot Password?
+            </button>
+          </div>
+        </div>
+
+        <form onSubmit={handlePasswordSubmit} className="space-y-4">
+          {pwError && (
+            <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-semibold text-rose-700">
+              {pwError}
+            </div>
+          )}
+          {pwSuccess && (
+            <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-700">
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+              {pwSuccess}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            {pwMode === "change" ? (
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                  Current Password
+                </label>
+                <input
+                  type={showPw ? "text" : "password"}
+                  required
+                  placeholder="Enter current password"
+                  value={pwForm.currentPassword}
+                  onChange={(e) =>
+                    setPwForm({ ...pwForm, currentPassword: e.target.value })
+                  }
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                />
+              </div>
+            ) : (
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                  Registered Email Address
+                </label>
+                <input
+                  type="email"
+                  required
+                  placeholder="Confirm your account email"
+                  value={pwForm.email}
+                  onChange={(e) =>
+                    setPwForm({ ...pwForm, email: e.target.value })
+                  }
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                />
+              </div>
+            )}
+
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                New Password
+              </label>
+              <input
+                type={showPw ? "text" : "password"}
+                required
+                minLength={6}
+                placeholder="Min 6 characters"
+                value={pwForm.newPassword}
+                onChange={(e) =>
+                  setPwForm({ ...pwForm, newPassword: e.target.value })
+                }
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                Confirm New Password
+              </label>
+              <input
+                type={showPw ? "text" : "password"}
+                required
+                minLength={6}
+                placeholder="Re-enter new password"
+                value={pwForm.confirmPassword}
+                onChange={(e) =>
+                  setPwForm({ ...pwForm, confirmPassword: e.target.value })
+                }
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <button
+              type="button"
+              onClick={() => setShowPw((prev) => !prev)}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 cursor-pointer"
+            >
+              {showPw ? (
+                <>
+                  <EyeOff className="h-3.5 w-3.5" />
+                  Hide passwords
+                </>
+              ) : (
+                <>
+                  <Eye className="h-3.5 w-3.5" />
+                  Show passwords
+                </>
+              )}
+            </button>
+
+            <button
+              type="submit"
+              disabled={pwSaving}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-60 cursor-pointer"
+            >
+              <KeyRound className="h-3.5 w-3.5" />
+              {pwSaving
+                ? "Updating..."
+                : pwMode === "change"
+                ? "Update Password"
+                : "Reset Password"}
+            </button>
+          </div>
+        </form>
+      </div>
 
       <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
