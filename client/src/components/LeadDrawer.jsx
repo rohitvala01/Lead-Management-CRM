@@ -684,6 +684,95 @@ export default function LeadDrawer({
                     </div>
                   )}
                 </div>
+
+                {/* Campaign & Platform Arrival Details */}
+                {(() => {
+                  const cf = lead.customFields || {};
+                  const platformLabel =
+                    cf.metaPlatform === "ig"
+                      ? "Instagram (Meta Ads)"
+                      : cf.metaPlatform === "fb"
+                      ? "Facebook (Meta Ads)"
+                      : cf.metaPlatform || lead.source || "";
+                  const campaignVal =
+                    cf.metaCampaignName ||
+                    cf.metaCampaignId ||
+                    cf.googleCampaignId ||
+                    "";
+                  const formVal =
+                    cf.metaFormName || cf.metaFormId || cf.googleFormId || "";
+                  const hasCampaignData =
+                    campaignVal ||
+                    formVal ||
+                    cf.metaPlatform ||
+                    cf.metaAdSetName ||
+                    cf.metaAdName ||
+                    cf.metaPageId;
+
+                  if (!hasCampaignData) return null;
+
+                  return (
+                    <div className="rounded-2xl border border-indigo-100 bg-indigo-50/40 p-4 space-y-2.5 text-sm">
+                      <p className="text-xs font-bold uppercase tracking-wider text-indigo-700">
+                        Campaign &amp; Platform Source
+                      </p>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                        {platformLabel && (
+                          <div>
+                            <span className="text-slate-500">Platform</span>
+                            <p className="font-semibold text-slate-900">
+                              {platformLabel}
+                            </p>
+                          </div>
+                        )}
+                        {campaignVal && (
+                          <div>
+                            <span className="text-slate-500">Campaign</span>
+                            <p className="font-semibold text-slate-900">
+                              {cf.metaCampaignName
+                                ? cf.metaCampaignName
+                                : `ID: ${campaignVal}`}
+                            </p>
+                          </div>
+                        )}
+                        {cf.metaAdSetName && (
+                          <div>
+                            <span className="text-slate-500">Ad Set</span>
+                            <p className="font-semibold text-slate-900">
+                              {cf.metaAdSetName}
+                            </p>
+                          </div>
+                        )}
+                        {cf.metaAdName && (
+                          <div>
+                            <span className="text-slate-500">Ad Name</span>
+                            <p className="font-semibold text-slate-900">
+                              {cf.metaAdName}
+                            </p>
+                          </div>
+                        )}
+                        {formVal && (
+                          <div>
+                            <span className="text-slate-500">Lead Form</span>
+                            <p className="font-semibold text-slate-900">
+                              {cf.metaFormName
+                                ? cf.metaFormName
+                                : `ID: ${formVal}`}
+                            </p>
+                          </div>
+                        )}
+                        {cf.metaPageId && (
+                          <div>
+                            <span className="text-slate-500">Page ID</span>
+                            <p className="font-mono text-[11px] font-semibold text-slate-700">
+                              {cf.metaPageId}
+                            </p>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
             )
           ) : (

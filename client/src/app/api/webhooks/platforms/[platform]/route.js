@@ -46,27 +46,53 @@ async function normalizePlatformPayload(platform, body, integration) {
   if (platform === "meta") {
     const entryVal = body.entry?.[0]?.changes?.[0]?.value;
     let fieldSource = body.field_data || entryVal?.field_data;
+    let graphMeta = {};
 
-    // If Meta sent a leadgen_id without field_data and Page Access Token is saved, fetch lead details
+    // If Meta sent a leadgen_id without field_data and Page Access Token is saved, fetch lead + campaign details
     if (
       !fieldSource &&
       entryVal?.leadgen_id &&
       integration?.config?.pageAccessToken
     ) {
+      const token = integration.config.pageAccessToken;
+      const leadIdEnc = encodeURIComponent(entryVal.leadgen_id);
+      const tokenEnc = encodeURIComponent(token);
       try {
-        const graphRes = await fetch(
-          `https://graph.facebook.com/v21.0/${encodeURIComponent(
-            entryVal.leadgen_id
-          )}?access_token=${encodeURIComponent(
-            integration.config.pageAccessToken
-          )}`
+        let graphRes = await fetch(
+          `https://graph.facebook.com/v21.0/${leadIdEnc}?fields=field_data,campaign_id,campaign_name,adset_id,adset_name,ad_id,ad_name,form_id,platform&access_token=${tokenEnc}`
         );
+        if (!graphRes.ok) {
+          // Fallback if token doesn't have ads_read permission for campaign/ad fields
+          graphRes = await fetch(
+            `https://graph.facebook.com/v21.0/${leadIdEnc}?access_token=${tokenEnc}`
+          );
+        }
         if (graphRes.ok) {
           const graphData = await graphRes.json();
           fieldSource = graphData.field_data;
+          graphMeta = graphData;
         }
       } catch {
         // Fallback to metadata if Graph API is unreachable
+      }
+    }
+
+    const formId = entryVal?.form_id || graphMeta.form_id;
+    if (formId && integration?.config?.pageAccessToken) {
+      try {
+        const formRes = await fetch(
+          `https://graph.facebook.com/v21.0/${encodeURIComponent(
+            formId
+          )}?fields=name&access_token=${encodeURIComponent(
+            integration.config.pageAccessToken
+          )}`
+        );
+        if (formRes.ok) {
+          const formData = await formRes.json();
+          if (formData?.name) extraFields.metaFormName = formData.name;
+        }
+      } catch {
+        // Ignore form name lookup failure
       }
     }
 
@@ -80,9 +106,14 @@ async function normalizePlatformPayload(platform, body, integration) {
     phone = phone || mapped.phone_number || mapped.phone || "";
     company = company || mapped.company_name || "";
     jobTitle = jobTitle || mapped.job_title || "";
-    if (entryVal?.form_id) extraFields.metaFormId = entryVal.form_id;
+    if (formId) extraFields.metaFormId = formId;
     if (entryVal?.page_id) extraFields.metaPageId = entryVal.page_id;
     if (entryVal?.leadgen_id) extraFields.leadgenId = entryVal.leadgen_id;
+    if (graphMeta.campaign_id) extraFields.metaCampaignId = graphMeta.campaign_id;
+    if (graphMeta.campaign_name) extraFields.metaCampaignName = graphMeta.campaign_name;
+    if (graphMeta.adset_name) extraFields.metaAdSetName = graphMeta.adset_name;
+    if (graphMeta.ad_name) extraFields.metaAdName = graphMeta.ad_name;
+    if (graphMeta.platform) extraFields.metaPlatform = graphMeta.platform;
   } else if (platform === "google-ads") {
     const mapped = extractFieldDataMap(body.user_column_data);
     name =
