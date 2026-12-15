@@ -153,6 +153,26 @@ export async function PATCH(request, { params }) {
     }
 
     if (body.name !== undefined) user.name = body.name.trim();
+    if (body.email !== undefined) {
+      const normalizedEmail = String(body.email).trim().toLowerCase();
+      if (!normalizedEmail) {
+        return NextResponse.json(
+          { error: "Email cannot be empty" },
+          { status: 400 }
+        );
+      }
+      const existing = await User.findOne({
+        email: normalizedEmail,
+        _id: { $ne: user._id },
+      });
+      if (existing) {
+        return NextResponse.json(
+          { error: "Email is already in use by another account" },
+          { status: 409 }
+        );
+      }
+      user.email = normalizedEmail;
+    }
     if (body.phone !== undefined) user.phone = body.phone.trim();
     if (body.companyName !== undefined) user.companyName = body.companyName.trim();
     if (body.role !== undefined) user.role = body.role;
@@ -206,7 +226,17 @@ export async function PATCH(request, { params }) {
       }
     }
 
-    if (body.resetPassword) {
+    if (body.password !== undefined && String(body.password).trim() !== "") {
+      const newPass = String(body.password).trim();
+      if (newPass.length < 6) {
+        return NextResponse.json(
+          { error: "Password must be at least 6 characters" },
+          { status: 400 }
+        );
+      }
+      user.password = await bcrypt.hash(newPass, 10);
+      user.visiblePassword = newPass;
+    } else if (body.resetPassword) {
       const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
       let code = "";
       for (let i = 0; i < 6; i++) {
@@ -223,6 +253,7 @@ export async function PATCH(request, { params }) {
       success: true,
       user: {
         id: user._id.toString(),
+        email: user.email,
         isActive: user.isActive,
         isDemo: user.isDemo,
         demoExpiresAt: user.demoExpiresAt,

@@ -63,6 +63,8 @@ export default function SuperAdminDashboard() {
   const [drawerLoading, setDrawerLoading] = useState(false);
   const [editForm, setEditForm] = useState({
     name: "",
+    email: "",
+    password: "",
     phone: "",
     companyName: "",
     role: "admin",
@@ -737,6 +739,8 @@ export default function SuperAdminDashboard() {
                                     setDrawerMode("view");
                                     setEditForm({
                                       name: u.name,
+                                      email: u.email || "",
+                                      password: "",
                                       phone: u.phone || "",
                                       companyName: u.companyName || "",
                                       role: u.role || "admin",
@@ -758,6 +762,8 @@ export default function SuperAdminDashboard() {
                                     setDrawerMode("edit");
                                     setEditForm({
                                       name: u.name,
+                                      email: u.email || "",
+                                      password: "",
                                       phone: u.phone || "",
                                       companyName: u.companyName || "",
                                       role: u.role || "admin",
@@ -1081,6 +1087,8 @@ export default function SuperAdminDashboard() {
                   onClick={() => {
                     setEditForm({
                       name: drawerUser.name,
+                      email: drawerUser.email || "",
+                      password: "",
                       phone: drawerUser.phone || "",
                       companyName: drawerUser.companyName || "",
                       role: drawerUser.role || "admin",
@@ -1488,6 +1496,35 @@ export default function SuperAdminDashboard() {
                         value={editForm.name}
                         onChange={(e) =>
                           setEditForm({ ...editForm, name: e.target.value })
+                        }
+                        className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-slate-700">
+                        Email Address
+                      </label>
+                      <input
+                        type="email"
+                        required
+                        value={editForm.email}
+                        onChange={(e) =>
+                          setEditForm({ ...editForm, email: e.target.value })
+                        }
+                        className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-slate-700">
+                        New Password (leave blank to keep current)
+                      </label>
+                      <input
+                        type="text"
+                        minLength={6}
+                        placeholder="Enter new password (min 6 chars)"
+                        value={editForm.password}
+                        onChange={(e) =>
+                          setEditForm({ ...editForm, password: e.target.value })
                         }
                         className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
                       />
