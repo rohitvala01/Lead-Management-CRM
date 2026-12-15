@@ -13,6 +13,29 @@ function generateVerifyToken() {
   return `crm_vrf_${crypto.randomBytes(14).toString("hex")}`;
 }
 
+function serializeIntegration(item) {
+  return {
+    ...item,
+    id: item._id.toString(),
+    assignedTo: item.assignedTo
+      ? {
+          id: item.assignedTo._id.toString(),
+          name: item.assignedTo.name,
+          role: item.assignedTo.role,
+        }
+      : null,
+    assignedUsers: Array.isArray(item.assignedUsers)
+      ? item.assignedUsers
+          .filter(Boolean)
+          .map((u) => ({
+            id: u._id ? u._id.toString() : u.toString(),
+            name: u.name || "",
+            role: u.role || "",
+          }))
+      : [],
+  };
+}
+
 export async function GET() {
   try {
     const authUser = await getAuthUser();
@@ -28,21 +51,12 @@ export async function GET() {
       workspaceId: authUser.workspaceId,
     })
       .populate("assignedTo", "name email role")
+      .populate("assignedUsers", "name email role")
       .sort({ createdAt: -1 })
       .lean();
 
     return NextResponse.json({
-      integrations: integrations.map((item) => ({
-        ...item,
-        id: item._id.toString(),
-        assignedTo: item.assignedTo
-          ? {
-              id: item.assignedTo._id.toString(),
-              name: item.assignedTo.name,
-              role: item.assignedTo.role,
-            }
-          : null,
-      })),
+      integrations: integrations.map(serializeIntegration),
     });
   } catch (error) {
     console.error("GET integrations error:", error);
@@ -85,6 +99,14 @@ export async function POST(request) {
         existing.defaultStatus = body.defaultStatus || existing.defaultStatus;
         existing.assignedTo =
           body.assignedTo !== undefined ? body.assignedTo || null : existing.assignedTo;
+        if (Array.isArray(body.assignedUsers)) {
+          existing.assignedUsers = body.assignedUsers.filter(Boolean);
+          if (existing.assignedUsers.length === 1) {
+            existing.assignedTo = existing.assignedUsers[0];
+          } else if (existing.assignedUsers.length > 1) {
+            existing.assignedTo = null;
+          }
+        }
         if (body.config && typeof body.config === "object") {
           existing.config = { ...(existing.config || {}), ...body.config };
         }
@@ -100,23 +122,18 @@ export async function POST(request) {
 
         const populatedExisting = await Integration.findById(existing._id)
           .populate("assignedTo", "name email role")
+          .populate("assignedUsers", "name email role")
           .lean();
 
         return NextResponse.json({
-          integration: {
-            ...populatedExisting,
-            id: populatedExisting._id.toString(),
-            assignedTo: populatedExisting.assignedTo
-              ? {
-                  id: populatedExisting.assignedTo._id.toString(),
-                  name: populatedExisting.assignedTo.name,
-                  role: populatedExisting.assignedTo.role,
-                }
-              : null,
-          },
+          integration: serializeIntegration(populatedExisting),
         });
       }
     }
+
+    const assignedUsersList = Array.isArray(body.assignedUsers)
+      ? body.assignedUsers.filter(Boolean)
+      : [];
 
     const integration = await Integration.create({
       name: body.name.trim(),
@@ -127,7 +144,11 @@ export async function POST(request) {
       config: body.config && typeof body.config === "object" ? body.config : {},
       isConnected: Boolean(body.isConnected),
       defaultStatus: body.defaultStatus || "new",
-      assignedTo: body.assignedTo || null,
+      assignedTo:
+        assignedUsersList.length === 1
+          ? assignedUsersList[0]
+          : body.assignedTo || null,
+      assignedUsers: assignedUsersList,
       workspaceId: authUser.workspaceId,
       isActive: true,
     });
@@ -139,21 +160,12 @@ export async function POST(request) {
 
     const populated = await Integration.findById(integration._id)
       .populate("assignedTo", "name email role")
+      .populate("assignedUsers", "name email role")
       .lean();
 
     return NextResponse.json(
       {
-        integration: {
-          ...populated,
-          id: populated._id.toString(),
-          assignedTo: populated.assignedTo
-            ? {
-                id: populated.assignedTo._id.toString(),
-                name: populated.assignedTo.name,
-                role: populated.assignedTo.role,
-              }
-            : null,
-        },
+        integration: serializeIntegration(populated),
       },
       { status: 201 }
     );

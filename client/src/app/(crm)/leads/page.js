@@ -63,6 +63,29 @@ function formatFollowUp(dateVal) {
   return { label, tone: "normal" };
 }
 
+function SortHeader({ label, sortKey, activeSortKey, onSort }) {
+  const isActive = activeSortKey === sortKey;
+  return (
+    <th
+      onClick={() => onSort(sortKey)}
+      className={`px-3.5 py-3 text-left text-xs font-semibold tracking-wide text-white whitespace-nowrap cursor-pointer select-none transition-colors focus:outline-none ${
+        isActive
+          ? "bg-[#0d2f57] hover:bg-[#123d70]"
+          : "bg-[#062343] hover:bg-[#0d2f57] active:bg-[#123d70]"
+      }`}
+    >
+      <div className="inline-flex items-center gap-1.5">
+        <span>{label}</span>
+        <ArrowUpDown
+          className={`h-3 w-3 ${
+            isActive ? "text-indigo-300 opacity-100" : "text-slate-300 opacity-75"
+          }`}
+        />
+      </div>
+    </th>
+  );
+}
+
 function LeadsContent() {
   const searchParams = useSearchParams();
   const { user, settings, users } = useCrm();
@@ -95,8 +118,49 @@ function LeadsContent() {
     assignedTo: "",
     source: "all",
     priority: "all",
+    campaign: "all",
+    dateRange: "all",
+    dateFrom: "",
+    dateTo: "",
     dueOnly: searchParams.get("dueOnly") === "true",
   });
+
+  const getDateBounds = (range, customFrom, customTo) => {
+    if (range === "custom") {
+      return { from: customFrom, to: customTo };
+    }
+    if (!range || range === "all") return { from: "", to: "" };
+    const now = new Date();
+    const toStr = (d) => {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    };
+    const today = toStr(now);
+    if (range === "today") return { from: today, to: today };
+    if (range === "yesterday") {
+      const y = new Date(now);
+      y.setDate(y.getDate() - 1);
+      const yStr = toStr(y);
+      return { from: yStr, to: yStr };
+    }
+    if (range === "7d") {
+      const d = new Date(now);
+      d.setDate(d.getDate() - 6);
+      return { from: toStr(d), to: today };
+    }
+    if (range === "30d") {
+      const d = new Date(now);
+      d.setDate(d.getDate() - 29);
+      return { from: toStr(d), to: today };
+    }
+    if (range === "month") {
+      const start = new Date(now.getFullYear(), now.getMonth(), 1);
+      return { from: toStr(start), to: today };
+    }
+    return { from: "", to: "" };
+  };
 
   const fetchLeads = useCallback(async () => {
     setLoading(true);
@@ -107,6 +171,14 @@ function LeadsContent() {
       if (filters.assignedTo) params.set("assignedTo", filters.assignedTo);
       if (filters.source !== "all") params.set("source", filters.source);
       if (filters.priority !== "all") params.set("priority", filters.priority);
+      if (filters.campaign !== "all") params.set("campaign", filters.campaign);
+      const { from, to } = getDateBounds(
+        filters.dateRange,
+        filters.dateFrom,
+        filters.dateTo
+      );
+      if (from) params.set("dateFrom", from);
+      if (to) params.set("dateTo", to);
       if (filters.dueOnly) params.set("dueOnly", "true");
 
       const res = await fetch(`/api/leads?${params.toString()}`);
@@ -122,6 +194,29 @@ function LeadsContent() {
   useEffect(() => {
     fetchLeads();
   }, [fetchLeads]);
+
+  const campaignOptions = useMemo(() => {
+    const names = new Set();
+    leads.forEach((l) => {
+      const c =
+        l.customFields?.metaCampaignName ||
+        l.customFields?.metaFormName ||
+        l.company;
+      if (c && String(c).trim()) names.add(String(c).trim());
+    });
+    if (filters.campaign !== "all") names.add(filters.campaign);
+    return Array.from(names).sort((a, b) => a.localeCompare(b));
+  }, [leads, filters.campaign]);
+
+  const hasActiveFilters =
+    Boolean(filters.search) ||
+    filters.status !== "all" ||
+    Boolean(filters.assignedTo) ||
+    filters.source !== "all" ||
+    filters.priority !== "all" ||
+    filters.campaign !== "all" ||
+    filters.dateRange !== "all" ||
+    filters.dueOnly;
 
   const statusMap = useMemo(() => {
     const map = {};
@@ -143,6 +238,19 @@ function LeadsContent() {
       if (key === "assignedTo") {
         valA = a.assignedTo?.name || "";
         valB = b.assignedTo?.name || "";
+      } else if (key === "campaign") {
+        valA = (
+          a.customFields?.metaCampaignName ||
+          a.customFields?.metaFormName ||
+          a.company ||
+          ""
+        ).toLowerCase();
+        valB = (
+          b.customFields?.metaCampaignName ||
+          b.customFields?.metaFormName ||
+          b.company ||
+          ""
+        ).toLowerCase();
       } else if (key === "nextFollowUp" || key === "createdAt") {
         valA = a[key] ? new Date(a[key]).getTime() : 0;
         valB = b[key] ? new Date(b[key]).getTime() : 0;
@@ -218,6 +326,42 @@ function LeadsContent() {
     });
     if (res.ok) {
       setLeads((prev) => prev.filter((l) => !selectedIds.includes(l.id)));
+      setSelectedIds([]);
+      window.dispatchEvent(new Event("crm:refresh-reminders"));
+    }
+  };
+
+  const handleBulkAssign = async (assigneeId) => {
+    if (!selectedIds.length) return;
+    const targetId = assigneeId === "unassigned" ? null : assigneeId;
+    const res = await fetch("/api/leads/bulk", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        leadIds: selectedIds,
+        assignedTo: targetId,
+      }),
+    });
+    if (res.ok) {
+      const assignedUser = targetId
+        ? users.find((u) => u.id === targetId) || null
+        : null;
+      setLeads((prev) =>
+        prev.map((l) =>
+          selectedIds.includes(l.id)
+            ? {
+                ...l,
+                assignedTo: assignedUser
+                  ? {
+                      id: assignedUser.id,
+                      name: assignedUser.name,
+                      role: assignedUser.role,
+                    }
+                  : null,
+              }
+            : l
+        )
+      );
       setSelectedIds([]);
       window.dispatchEvent(new Event("crm:refresh-reminders"));
     }
@@ -305,18 +449,6 @@ function LeadsContent() {
     }
   };
 
-  const SortHeader = ({ label, sortKey }) => (
-    <th
-      onClick={() => toggleSort(sortKey)}
-      className="px-3.5 py-3 text-left text-xs font-semibold tracking-wide text-white whitespace-nowrap cursor-pointer select-none hover:bg-[#0d2f57] transition-colors"
-    >
-      <div className="inline-flex items-center gap-1.5">
-        <span>{label}</span>
-        <ArrowUpDown className="h-3 w-3 text-slate-300 opacity-75" />
-      </div>
-    </th>
-  );
-
   return (
     <div className="space-y-5">
       {/* Header */}
@@ -374,86 +506,227 @@ function LeadsContent() {
       </div>
 
       {/* Filters */}
-      <div className="grid grid-cols-2 gap-2.5 rounded-2xl border border-slate-200 bg-white p-3.5 sm:p-4 lg:grid-cols-6">
-        <div className="relative col-span-2 lg:col-span-2">
-          <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-          <input
-            type="text"
-            placeholder="Search name, email, phone, company..."
-            value={filters.search}
-            onChange={(e) => setFilters({ ...filters, search: e.target.value })}
-            className="w-full rounded-xl border border-slate-200 pl-9 pr-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
-          />
+      <div className="space-y-2.5 rounded-2xl border border-slate-200 bg-white p-3.5 sm:p-4 shadow-xs">
+        <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-12">
+          <div className="relative col-span-2 lg:col-span-4">
+            <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+            <input
+              type="text"
+              placeholder="Search ID, name, email, phone, campaign..."
+              value={filters.search}
+              onChange={(e) => setFilters({ ...filters, search: e.target.value })}
+              className="w-full rounded-xl border border-slate-200 pl-9 pr-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+            />
+          </div>
+
+          <div className="lg:col-span-2">
+            <LuxurySelect
+              value={filters.status}
+              onChange={(val) => setFilters({ ...filters, status: val })}
+              options={[
+                { value: "all", label: "All Statuses" },
+                ...(settings?.statuses || []).map((s) => ({
+                  value: s.id,
+                  label: s.label,
+                  color: s.color,
+                })),
+              ]}
+            />
+          </div>
+
+          {canAssign && (
+            <div className="lg:col-span-2">
+              <LuxurySelect
+                value={filters.assignedTo}
+                onChange={(val) => setFilters({ ...filters, assignedTo: val })}
+                options={[
+                  { value: "", label: "All Assignees" },
+                  { value: "unassigned", label: "Unassigned" },
+                  ...users
+                    .filter((u) => u.role !== "admin")
+                    .map((u) => ({
+                      value: u.id,
+                      label: `${u.name} (${u.role})`,
+                    })),
+                ]}
+              />
+            </div>
+          )}
+
+          <div className={canAssign ? "lg:col-span-2" : "lg:col-span-3"}>
+            <LuxurySelect
+              value={filters.priority}
+              onChange={(val) => setFilters({ ...filters, priority: val })}
+              options={[
+                { value: "all", label: "All Priorities" },
+                { value: "low", label: "Low", color: "#10b981" },
+                { value: "medium", label: "Medium", color: "#f59e0b" },
+                { value: "high", label: "High", color: "#f43f5e" },
+                { value: "urgent", label: "Urgent", color: "#dc2626" },
+              ]}
+            />
+          </div>
+
+          <button
+            onClick={() => setFilters({ ...filters, dueOnly: !filters.dueOnly })}
+            className={`${
+              canAssign ? "lg:col-span-2" : "lg:col-span-3"
+            } inline-flex items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs sm:text-sm font-medium cursor-pointer whitespace-nowrap ${
+              filters.dueOnly
+                ? "border-amber-300 bg-amber-50 text-amber-800"
+                : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+            }`}
+          >
+            <CalendarClock className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
+            <span>Due Follow-ups</span>
+          </button>
         </div>
 
-        <LuxurySelect
-          value={filters.status}
-          onChange={(val) => setFilters({ ...filters, status: val })}
-          options={[
-            { value: "all", label: "All Statuses" },
-            ...(settings?.statuses || []).map((s) => ({
-              value: s.id,
-              label: s.label,
-              color: s.color,
-            })),
-          ]}
-        />
-
-        {canAssign && (
-          <LuxurySelect
-            value={filters.assignedTo}
-            onChange={(val) => setFilters({ ...filters, assignedTo: val })}
-            options={[
-              { value: "", label: "All Assignees" },
-              { value: "unassigned", label: "Unassigned" },
-              ...users
-                .filter((u) => u.role !== "admin")
-                .map((u) => ({
-                  value: u.id,
-                  label: `${u.name} (${u.role})`,
+        {/* Second Filter Row: Source, Campaign, Date Range, Custom Dates, Clear */}
+        <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-12">
+          <div className="lg:col-span-3">
+            <LuxurySelect
+              value={filters.source}
+              onChange={(val) => setFilters({ ...filters, source: val })}
+              options={[
+                { value: "all", label: "All Sources" },
+                ...(settings?.sources || []).map((src) => ({
+                  value: src,
+                  label: src,
                 })),
-            ]}
-          />
-        )}
+              ]}
+            />
+          </div>
 
-        <LuxurySelect
-          value={filters.priority}
-          onChange={(val) => setFilters({ ...filters, priority: val })}
-          options={[
-            { value: "all", label: "All Priorities" },
-            { value: "low", label: "Low", color: "#10b981" },
-            { value: "medium", label: "Medium", color: "#f59e0b" },
-            { value: "high", label: "High", color: "#f43f5e" },
-            { value: "urgent", label: "Urgent", color: "#dc2626" },
-          ]}
-        />
+          <div className="lg:col-span-3">
+            <LuxurySelect
+              value={filters.campaign}
+              onChange={(val) => setFilters({ ...filters, campaign: val })}
+              options={[
+                { value: "all", label: "All Campaigns" },
+                ...campaignOptions.map((c) => ({
+                  value: c,
+                  label: c,
+                })),
+              ]}
+            />
+          </div>
 
-        <button
-          onClick={() => setFilters({ ...filters, dueOnly: !filters.dueOnly })}
-          className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs sm:text-sm font-medium cursor-pointer whitespace-nowrap ${
-            filters.dueOnly
-              ? "border-amber-300 bg-amber-50 text-amber-800"
-              : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-          }`}
-        >
-          <CalendarClock className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
-          <span>Due Follow-ups</span>
-        </button>
+          <div className="col-span-2 lg:col-span-3">
+            <LuxurySelect
+              value={filters.dateRange}
+              onChange={(val) =>
+                setFilters({
+                  ...filters,
+                  dateRange: val,
+                  ...(val !== "custom" ? { dateFrom: "", dateTo: "" } : {}),
+                })
+              }
+              options={[
+                { value: "all", label: "All Dates" },
+                { value: "today", label: "Today" },
+                { value: "yesterday", label: "Yesterday" },
+                { value: "7d", label: "Last 7 Days" },
+                { value: "30d", label: "Last 30 Days" },
+                { value: "month", label: "This Month" },
+                { value: "custom", label: "Custom Date Range" },
+              ]}
+            />
+          </div>
+
+          <div className="col-span-2 lg:col-span-3 flex items-center gap-2">
+            {filters.dateRange === "custom" ? (
+              <>
+                <input
+                  type="date"
+                  value={filters.dateFrom}
+                  onChange={(e) =>
+                    setFilters({ ...filters, dateFrom: e.target.value })
+                  }
+                  aria-label="From date"
+                  className="w-full min-w-0 rounded-xl border border-slate-200 px-2.5 py-2 text-xs text-slate-700 focus:border-indigo-500 focus:outline-none"
+                />
+                <span className="text-xs font-medium text-slate-400">to</span>
+                <input
+                  type="date"
+                  value={filters.dateTo}
+                  onChange={(e) =>
+                    setFilters({ ...filters, dateTo: e.target.value })
+                  }
+                  aria-label="To date"
+                  className="w-full min-w-0 rounded-xl border border-slate-200 px-2.5 py-2 text-xs text-slate-700 focus:border-indigo-500 focus:outline-none"
+                />
+              </>
+            ) : null}
+
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={() =>
+                  setFilters({
+                    search: "",
+                    status: "all",
+                    assignedTo: "",
+                    source: "all",
+                    priority: "all",
+                    campaign: "all",
+                    dateRange: "all",
+                    dateFrom: "",
+                    dateTo: "",
+                    dueOnly: false,
+                  })
+                }
+                className="ml-auto shrink-0 inline-flex items-center justify-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 cursor-pointer whitespace-nowrap"
+              >
+                Clear Filters
+              </button>
+            )}
+          </div>
+        </div>
       </div>
 
       {/* Bulk Action Bar */}
       {selectedIds.length > 0 && canAssign && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-rose-50/70 border border-rose-200 px-4 py-3">
-          <span className="text-sm font-semibold text-slate-800">
-            {selectedIds.length} selected
-          </span>
-          <button
-            onClick={handleBulkDelete}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700 transition-colors cursor-pointer"
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-            Delete Selected
-          </button>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-indigo-50/70 border border-indigo-200 px-4 py-3">
+          <div className="flex items-center gap-3">
+            <span className="text-sm font-semibold text-slate-800">
+              {selectedIds.length} selected
+            </span>
+            <button
+              type="button"
+              onClick={() => setSelectedIds([])}
+              className="text-xs font-semibold text-slate-500 hover:text-slate-800 cursor-pointer"
+            >
+              Clear
+            </button>
+          </div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="min-w-[200px]">
+              <LuxurySelect
+                value=""
+                onChange={(val) => {
+                  if (val) handleBulkAssign(val);
+                }}
+                options={[
+                  { value: "", label: "Assign selected to..." },
+                  { value: "unassigned", label: "Unassigned" },
+                  ...users
+                    .filter((u) => u.role !== "admin")
+                    .map((u) => ({
+                      value: u.id,
+                      label: `${u.name} (${u.role})`,
+                    })),
+                ]}
+              />
+            </div>
+            <button
+              onClick={handleBulkDelete}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700 transition-colors cursor-pointer"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              Delete Selected
+            </button>
+          </div>
         </div>
       )}
 
@@ -462,9 +735,9 @@ function LeadsContent() {
         <div className="overflow-x-auto">
           <table className="w-full text-left text-[13px]">
             <thead className="bg-[#062343] text-white">
-              <tr>
+              <tr className="bg-[#062343]">
                 {canAssign && (
-                  <th className="w-10 px-3.5 py-3">
+                  <th className="w-10 bg-[#062343] px-3.5 py-3">
                     <button
                       type="button"
                       onClick={() =>
@@ -490,17 +763,17 @@ function LeadsContent() {
                     </button>
                   </th>
                 )}
-                <SortHeader label="ID" sortKey="leadCode" />
-                <SortHeader label="Name" sortKey="name" />
-                <SortHeader label="Email" sortKey="email" />
-                <SortHeader label="Phone" sortKey="phone" />
-                <SortHeader label="Company" sortKey="company" />
-                <SortHeader label="Status" sortKey="status" />
-                <SortHeader label="Source" sortKey="source" />
-                <SortHeader label="Priority" sortKey="priority" />
-                <SortHeader label="Assigned To" sortKey="assignedTo" />
-                <SortHeader label="Follow-up" sortKey="nextFollowUp" />
-                <th className="px-3.5 py-3 text-left text-xs font-semibold tracking-wide text-white whitespace-nowrap">
+                <SortHeader label="ID" sortKey="leadCode" activeSortKey={sortConfig.key} onSort={toggleSort} />
+                <SortHeader label="Name" sortKey="name" activeSortKey={sortConfig.key} onSort={toggleSort} />
+                <SortHeader label="Email" sortKey="email" activeSortKey={sortConfig.key} onSort={toggleSort} />
+                <SortHeader label="Phone" sortKey="phone" activeSortKey={sortConfig.key} onSort={toggleSort} />
+                <SortHeader label="Campaign Name" sortKey="campaign" activeSortKey={sortConfig.key} onSort={toggleSort} />
+                <SortHeader label="Status" sortKey="status" activeSortKey={sortConfig.key} onSort={toggleSort} />
+                <SortHeader label="Source" sortKey="source" activeSortKey={sortConfig.key} onSort={toggleSort} />
+                <SortHeader label="Priority" sortKey="priority" activeSortKey={sortConfig.key} onSort={toggleSort} />
+                <SortHeader label="Assigned To" sortKey="assignedTo" activeSortKey={sortConfig.key} onSort={toggleSort} />
+                <SortHeader label="Follow-up" sortKey="nextFollowUp" activeSortKey={sortConfig.key} onSort={toggleSort} />
+                <th className="bg-[#062343] px-3.5 py-3 text-left text-xs font-semibold tracking-wide text-white whitespace-nowrap">
                   Actions
                 </th>
               </tr>
@@ -554,12 +827,19 @@ function LeadsContent() {
                         {code}
                       </td>
                       <td className="px-3.5 py-3 font-semibold text-slate-900 whitespace-nowrap">
-                        <Link
-                          href={`/leads/${lead.id}`}
-                          className="hover:text-indigo-600"
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setDrawerState({
+                              open: true,
+                              leadId: lead.id,
+                              mode: "view",
+                            })
+                          }
+                          className="text-left hover:text-indigo-600 cursor-pointer"
                         >
                           {lead.name}
-                        </Link>
+                        </button>
                       </td>
                       <td className="px-3.5 py-3 text-slate-600 whitespace-nowrap">
                         {lead.email || "-"}
@@ -568,7 +848,10 @@ function LeadsContent() {
                         {lead.phone || "-"}
                       </td>
                       <td className="px-3.5 py-3 text-slate-700 whitespace-nowrap">
-                        {lead.company || "-"}
+                        {lead.customFields?.metaCampaignName ||
+                          lead.customFields?.metaFormName ||
+                          lead.company ||
+                          "-"}
                       </td>
                       <td className="px-3.5 py-3 whitespace-nowrap">
                         {canEdit ? (

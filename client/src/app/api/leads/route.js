@@ -22,6 +22,9 @@ export async function GET(request) {
     const assignedTo = searchParams.get("assignedTo");
     const source = searchParams.get("source");
     const priority = searchParams.get("priority");
+    const campaign = searchParams.get("campaign");
+    const dateFrom = searchParams.get("dateFrom");
+    const dateTo = searchParams.get("dateTo");
     const search = searchParams.get("search");
     const dueOnly = searchParams.get("dueOnly") === "true";
 
@@ -44,14 +47,57 @@ export async function GET(request) {
       query.nextFollowUp = { $ne: null, $lte: endOfToday };
     }
 
+    if (dateFrom || dateTo) {
+      query.createdAt = {};
+      if (dateFrom) {
+        const start = new Date(dateFrom);
+        if (!Number.isNaN(start.getTime())) {
+          start.setHours(0, 0, 0, 0);
+          query.createdAt.$gte = start;
+        }
+      }
+      if (dateTo) {
+        const end = new Date(dateTo);
+        if (!Number.isNaN(end.getTime())) {
+          end.setHours(23, 59, 59, 999);
+          query.createdAt.$lte = end;
+        }
+      }
+      if (Object.keys(query.createdAt).length === 0) {
+        delete query.createdAt;
+      }
+    }
+
+    const andConditions = [];
+    if (campaign && campaign !== "all") {
+      andConditions.push({
+        $or: [
+          { "customFields.metaCampaignName": campaign },
+          { "customFields.metaFormName": campaign },
+          { company: campaign },
+        ],
+      });
+    }
+
     if (search && search.trim()) {
       const regex = new RegExp(search.trim(), "i");
-      query.$or = [
-        { name: regex },
-        { email: regex },
-        { phone: regex },
-        { company: regex },
-      ];
+      andConditions.push({
+        $or: [
+          { leadCode: regex },
+          { name: regex },
+          { email: regex },
+          { phone: regex },
+          { company: regex },
+          { "customFields.metaCampaignName": regex },
+          { "customFields.metaFormName": regex },
+        ],
+      });
+    }
+
+    if (andConditions.length === 1) {
+      Object.assign(query, andConditions[0]);
+    } else if (andConditions.length > 1) {
+      query.$and = andConditions;
     }
 
     const leads = await Lead.find(query)

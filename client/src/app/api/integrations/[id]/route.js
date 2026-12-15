@@ -33,6 +33,14 @@ export async function PATCH(request, { params }) {
       integration.defaultStatus = body.defaultStatus;
     if (body.assignedTo !== undefined)
       integration.assignedTo = body.assignedTo || null;
+    if (Array.isArray(body.assignedUsers)) {
+      integration.assignedUsers = body.assignedUsers.filter(Boolean);
+      if (integration.assignedUsers.length === 1) {
+        integration.assignedTo = integration.assignedUsers[0];
+      } else if (integration.assignedUsers.length > 1) {
+        integration.assignedTo = null;
+      }
+    }
     if (body.isActive !== undefined)
       integration.isActive = Boolean(body.isActive);
     if (body.isConnected !== undefined)
@@ -52,6 +60,7 @@ export async function PATCH(request, { params }) {
 
     const populated = await Integration.findById(id)
       .populate("assignedTo", "name email role")
+      .populate("assignedUsers", "name email role")
       .lean();
 
     return NextResponse.json({
@@ -65,6 +74,15 @@ export async function PATCH(request, { params }) {
               role: populated.assignedTo.role,
             }
           : null,
+        assignedUsers: Array.isArray(populated.assignedUsers)
+          ? populated.assignedUsers
+              .filter(Boolean)
+              .map((u) => ({
+                id: u._id ? u._id.toString() : u.toString(),
+                name: u.name || "",
+                role: u.role || "",
+              }))
+          : [],
       },
     });
   } catch (error) {

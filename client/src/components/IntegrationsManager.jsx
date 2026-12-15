@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import {
   Plug,
@@ -28,6 +29,231 @@ import LuxurySelect from "@/components/LuxurySelect";
 import { PLATFORM_DEFINITIONS } from "@/lib/integrationPlatforms";
 import { IntegrationsSkeleton } from "@/components/Skeleton";
 
+function MultiUserSelect({ selectedIds = [], users = [], onChange }) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [coords, setCoords] = useState({ top: 0, left: 0, width: 240, openUp: false });
+  const triggerRef = useRef(null);
+  const menuRef = useRef(null);
+
+  const updatePosition = useCallback(() => {
+    if (!triggerRef.current) return;
+    const rect = triggerRef.current.getBoundingClientRect();
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const openUp = spaceBelow < 260 && rect.top > 260;
+    setCoords({
+      top: openUp ? rect.top - 6 : rect.bottom + 6,
+      left: Math.min(rect.left, window.innerWidth - Math.max(rect.width, 220) - 12),
+      width: Math.max(rect.width, 220),
+      openUp,
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    updatePosition();
+
+    const handleScrollOrResize = () => updatePosition();
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    const handleClickOutside = (e) => {
+      if (
+        triggerRef.current?.contains(e.target) ||
+        menuRef.current?.contains(e.target)
+      ) {
+        return;
+      }
+      setOpen(false);
+    };
+
+    window.addEventListener("scroll", handleScrollOrResize, true);
+    window.addEventListener("resize", handleScrollOrResize);
+    window.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => {
+      window.removeEventListener("scroll", handleScrollOrResize, true);
+      window.removeEventListener("resize", handleScrollOrResize);
+      window.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, [open, updatePosition]);
+
+  const toggleUser = (id) => {
+    if (selectedIds.includes(id)) {
+      onChange(selectedIds.filter((x) => x !== id));
+    } else {
+      onChange([...selectedIds, id]);
+    }
+  };
+
+  const selectedUsers = users.filter((u) => selectedIds.includes(u.id));
+  const filteredUsers = query.trim()
+    ? users.filter((u) =>
+        `${u.name} ${u.role}`.toLowerCase().includes(query.trim().toLowerCase())
+      )
+    : users;
+
+  const displayLabel =
+    selectedUsers.length === 0
+      ? "Auto (Lowest New Leads — All Team)"
+      : selectedUsers.length <= 2
+      ? selectedUsers.map((u) => u.name).join(", ")
+      : `${selectedUsers.length} selected (${selectedUsers
+          .slice(0, 2)
+          .map((u) => u.name)
+          .join(", ")}...)`;
+
+  return (
+    <div className="relative">
+      <button
+        ref={triggerRef}
+        type="button"
+        onClick={() => {
+          if (!open) {
+            setQuery("");
+            updatePosition();
+          }
+          setOpen((prev) => !prev);
+        }}
+        className={`flex w-full items-center justify-between gap-2 rounded-xl border bg-white px-3.5 py-2.5 text-left text-sm transition-colors cursor-pointer ${
+          open
+            ? "border-indigo-500 ring-2 ring-indigo-500/15 text-slate-900"
+            : "border-slate-200 text-slate-800 hover:border-slate-300"
+        }`}
+      >
+        <span className="flex items-center gap-2 truncate">
+          {selectedUsers.length > 0 && (
+            <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-indigo-100 px-1.5 text-[11px] font-bold text-indigo-700">
+              {selectedUsers.length}
+            </span>
+          )}
+          <span className="truncate">{displayLabel}</span>
+        </span>
+        <ChevronDown
+          className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${
+            open ? "rotate-180 text-indigo-500" : ""
+          }`}
+        />
+      </button>
+
+      {open &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            ref={menuRef}
+            style={{
+              position: "fixed",
+              top: coords.top,
+              left: coords.left,
+              width: coords.width,
+              transform: coords.openUp ? "translateY(-100%)" : "none",
+              zIndex: 9999,
+            }}
+            className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl"
+          >
+            {users.length > 5 && (
+              <div className="border-b border-slate-100 p-2">
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="text"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder="Search team member..."
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-2.5 text-xs text-slate-800 focus:border-indigo-500 focus:bg-white focus:outline-none"
+                  />
+                </div>
+              </div>
+            )}
+
+            <div className="max-h-60 overflow-y-auto p-1.5 space-y-0.5">
+              <button
+                type="button"
+                onClick={() => {
+                  onChange([]);
+                  setOpen(false);
+                }}
+                className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-semibold transition-colors cursor-pointer ${
+                  selectedIds.length === 0
+                    ? "bg-indigo-50 text-indigo-700"
+                    : "text-slate-600 hover:bg-slate-50"
+                }`}
+              >
+                <span>Auto (Lowest New Leads — All Team)</span>
+                {selectedIds.length === 0 && (
+                  <Check className="h-3.5 w-3.5 text-indigo-600" />
+                )}
+              </button>
+
+              {filteredUsers.length > 0 && (
+                <div className="my-1 border-t border-slate-100" />
+              )}
+
+              {filteredUsers.length === 0 ? (
+                <p className="px-3 py-3 text-center text-xs text-slate-400">
+                  No matching team members
+                </p>
+              ) : (
+                filteredUsers.map((u) => {
+                  const checked = selectedIds.includes(u.id);
+                  return (
+                    <button
+                      key={u.id}
+                      type="button"
+                      onClick={() => toggleUser(u.id)}
+                      className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs transition-colors cursor-pointer ${
+                        checked
+                          ? "bg-indigo-50/70 font-semibold text-indigo-700"
+                          : "text-slate-700 hover:bg-slate-50"
+                      }`}
+                    >
+                      <span className="flex items-center gap-2.5 truncate">
+                        <span
+                          className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors ${
+                            checked
+                              ? "border-indigo-600 bg-indigo-600 text-white"
+                              : "border-slate-300 bg-white"
+                          }`}
+                        >
+                          {checked && <Check className="h-3 w-3 stroke-[3]" />}
+                        </span>
+                        <span className="truncate">{u.name}</span>
+                      </span>
+                      <span className="shrink-0 rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-slate-500">
+                        {u.role}
+                      </span>
+                    </button>
+                  );
+                })
+              )}
+            </div>
+
+            {users.length > 0 && (
+              <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50/70 px-3 py-2 text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => onChange(users.map((u) => u.id))}
+                  className="font-semibold text-indigo-600 hover:text-indigo-700 cursor-pointer"
+                >
+                  Select All
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOpen(false)}
+                  className="rounded-lg bg-indigo-600 px-2.5 py-1 font-semibold text-white hover:bg-indigo-700 cursor-pointer"
+                >
+                  Done
+                </button>
+              </div>
+            )}
+          </div>,
+          document.body
+        )}
+    </div>
+  );
+}
+
 export default function IntegrationsManager() {
   const { settings, users } = useCrm();
   const confirmAction = useConfirm();
@@ -54,6 +280,7 @@ export default function IntegrationsManager() {
     source: "Website",
     defaultStatus: "new",
     assignedTo: "",
+    assignedUsers: [],
   });
 
   const [origin, setOrigin] = useState("");
@@ -90,6 +317,13 @@ export default function IntegrationsManager() {
           defaultStatus:
             existing?.defaultStatus || settings?.statuses?.[0]?.id || "new",
           assignedTo: existing?.assignedTo?.id || "",
+          assignedUsers:
+            Array.isArray(existing?.assignedUsers) &&
+            existing.assignedUsers.length > 0
+              ? existing.assignedUsers.map((u) => u.id)
+              : existing?.assignedTo?.id
+              ? [existing.assignedTo.id]
+              : [],
           config: { ...(existing?.config || {}) },
         };
       }
@@ -155,12 +389,16 @@ export default function IntegrationsManager() {
 
     setSavingPlatform(plat.id);
     try {
+      const selectedUsers = Array.isArray(draft.assignedUsers)
+        ? draft.assignedUsers.filter(Boolean)
+        : [];
       const payload = {
         name: plat.name,
         platform: plat.id,
         source: draft.source || plat.defaultSource,
         defaultStatus: draft.defaultStatus || "new",
-        assignedTo: draft.assignedTo || null,
+        assignedTo: selectedUsers.length === 1 ? selectedUsers[0] : null,
+        assignedUsers: selectedUsers,
         config: draft.config || {},
         isConnected: true,
         isActive: true,
@@ -308,6 +546,7 @@ export default function IntegrationsManager() {
           source: settings?.sources?.[0] || "Website",
           defaultStatus: settings?.statuses?.[0]?.id || "new",
           assignedTo: "",
+          assignedUsers: [],
         });
       }
     } finally {
@@ -366,11 +605,11 @@ export default function IntegrationsManager() {
     label: st.label,
   }));
 
+  const activeUsersList = (users || []).filter((u) => u.isActive !== false);
+
   const userOptions = [
     { value: "", label: "Round-Robin / Auto" },
-    ...(users || [])
-      .filter((u) => u.isActive !== false)
-      .map((u) => ({ value: u.id, label: u.name })),
+    ...activeUsersList.map((u) => ({ value: u.id, label: u.name })),
   ];
 
   return (
@@ -467,6 +706,7 @@ export default function IntegrationsManager() {
               source: plat.defaultSource,
               defaultStatus: settings?.statuses?.[0]?.id || "new",
               assignedTo: "",
+              assignedUsers: [],
               config: {},
             };
             const webhookUrl = `${origin}${plat.webhookPath}`;
@@ -779,14 +1019,17 @@ export default function IntegrationsManager() {
 
                         <div>
                           <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                            Auto-Assign To
+                            Auto-Assign To (Lowest New Leads)
                           </label>
-                          <LuxurySelect
-                            value={draft.assignedTo || ""}
-                            onChange={(val) =>
-                              updateDraft(plat.id, { assignedTo: val })
+                          <MultiUserSelect
+                            selectedIds={draft.assignedUsers || []}
+                            users={activeUsersList}
+                            onChange={(ids) =>
+                              updateDraft(plat.id, {
+                                assignedUsers: ids,
+                                assignedTo: ids.length === 1 ? ids[0] : "",
+                              })
                             }
-                            options={userOptions}
                           />
                         </div>
                       </div>
@@ -900,10 +1143,16 @@ export default function IntegrationsManager() {
             }))}
           />
 
-          <LuxurySelect
-            value={newCustom.assignedTo}
-            onChange={(val) => setNewCustom({ ...newCustom, assignedTo: val })}
-            options={userOptions}
+          <MultiUserSelect
+            selectedIds={newCustom.assignedUsers || []}
+            users={activeUsersList}
+            onChange={(ids) =>
+              setNewCustom({
+                ...newCustom,
+                assignedUsers: ids,
+                assignedTo: ids.length === 1 ? ids[0] : "",
+              })
+            }
           />
 
           <button

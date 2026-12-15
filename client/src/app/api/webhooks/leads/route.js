@@ -67,8 +67,15 @@ export async function POST(request) {
 
     const wsId = integration.workspaceId || null;
     const settings = await ensureDefaultSettings(wsId);
-    let assigneeId = integration.assignedTo || null;
-    if (!assigneeId && settings.autoAssignRoundRobin) {
+    let assigneeId = null;
+    if (
+      Array.isArray(integration.assignedUsers) &&
+      integration.assignedUsers.length > 0
+    ) {
+      assigneeId = await pickRoundRobinAssignee(wsId, integration.assignedUsers);
+    } else if (integration.assignedTo) {
+      assigneeId = integration.assignedTo;
+    } else if (settings.autoAssignRoundRobin) {
       assigneeId = await pickRoundRobinAssignee(wsId);
     }
 

@@ -62,7 +62,12 @@ async function normalizePlatformPayload(platform, body, integration) {
           `https://graph.facebook.com/v21.0/${leadIdEnc}?fields=field_data,campaign_id,campaign_name,adset_id,adset_name,ad_id,ad_name,form_id,platform&access_token=${tokenEnc}`
         );
         if (!graphRes.ok) {
-          // Fallback if token doesn't have ads_read permission for campaign/ad fields
+          // Fallback without campaign/adset fields if token lacks ads_read
+          graphRes = await fetch(
+            `https://graph.facebook.com/v21.0/${leadIdEnc}?fields=field_data,ad_id,form_id,platform&access_token=${tokenEnc}`
+          );
+        }
+        if (!graphRes.ok) {
           graphRes = await fetch(
             `https://graph.facebook.com/v21.0/${leadIdEnc}?access_token=${tokenEnc}`
           );
@@ -74,6 +79,36 @@ async function normalizePlatformPayload(platform, body, integration) {
         }
       } catch {
         // Fallback to metadata if Graph API is unreachable
+      }
+    }
+
+    // If campaign_name wasn't returned on the leadgen node, try looking up via ad_id
+    const adId = graphMeta.ad_id || entryVal?.ad_id;
+    if (
+      !graphMeta.campaign_name &&
+      adId &&
+      integration?.config?.pageAccessToken
+    ) {
+      try {
+        const adRes = await fetch(
+          `https://graph.facebook.com/v21.0/${encodeURIComponent(
+            adId
+          )}?fields=name,campaign{id,name},adset{id,name}&access_token=${encodeURIComponent(
+            integration.config.pageAccessToken
+          )}`
+        );
+        if (adRes.ok) {
+          const adData = await adRes.json();
+          if (adData?.name && !graphMeta.ad_name) graphMeta.ad_name = adData.name;
+          if (adData?.campaign?.id && !graphMeta.campaign_id)
+            graphMeta.campaign_id = adData.campaign.id;
+          if (adData?.campaign?.name)
+            graphMeta.campaign_name = adData.campaign.name;
+          if (adData?.adset?.name && !graphMeta.adset_name)
+            graphMeta.adset_name = adData.adset.name;
+        }
+      } catch {
+        // Ignore ad/campaign lookup failure
       }
     }
 
@@ -109,8 +144,12 @@ async function normalizePlatformPayload(platform, body, integration) {
     if (formId) extraFields.metaFormId = formId;
     if (entryVal?.page_id) extraFields.metaPageId = entryVal.page_id;
     if (entryVal?.leadgen_id) extraFields.leadgenId = entryVal.leadgen_id;
-    if (graphMeta.campaign_id) extraFields.metaCampaignId = graphMeta.campaign_id;
-    if (graphMeta.campaign_name) extraFields.metaCampaignName = graphMeta.campaign_name;
+    if (adId) extraFields.metaAdId = adId;
+    if (graphMeta.campaign_id || entryVal?.campaign_id)
+      extraFields.metaCampaignId = graphMeta.campaign_id || entryVal.campaign_id;
+    if (graphMeta.campaign_name || entryVal?.campaign_name)
+      extraFields.metaCampaignName =
+        graphMeta.campaign_name || entryVal.campaign_name;
     if (graphMeta.adset_name) extraFields.metaAdSetName = graphMeta.adset_name;
     if (graphMeta.ad_name) extraFields.metaAdName = graphMeta.ad_name;
     if (graphMeta.platform) extraFields.metaPlatform = graphMeta.platform;
@@ -296,8 +335,15 @@ export async function POST(request, { params }) {
 
     const wsId = integration.workspaceId || null;
     const settings = await ensureDefaultSettings(wsId);
-    let assigneeId = integration.assignedTo || null;
-    if (!assigneeId && settings.autoAssignRoundRobin) {
+    let assigneeId = null;
+    if (
+      Array.isArray(integration.assignedUsers) &&
+      integration.assignedUsers.length > 0
+    ) {
+      assigneeId = await pickRoundRobinAssignee(wsId, integration.assignedUsers);
+    } else if (integration.assignedTo) {
+      assigneeId = integration.assignedTo;
+    } else if (settings.autoAssignRoundRobin) {
       assigneeId = await pickRoundRobinAssignee(wsId);
     }
 

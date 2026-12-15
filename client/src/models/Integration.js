@@ -46,6 +46,10 @@ const IntegrationSchema = new mongoose.Schema(
       ref: "User",
       default: null,
     },
+    assignedUsers: {
+      type: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
+      default: [],
+    },
     workspaceId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
