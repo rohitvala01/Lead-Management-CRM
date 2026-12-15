@@ -1,18 +1,26 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { UserPlus, X, Shield, Trash2, Eye, Pencil } from "lucide-react";
+import dynamic from "next/dynamic";
+import { UserPlus, X, Shield, Trash2, Eye, Pencil, Loader2 } from "lucide-react";
 import { useCrm } from "@/context/CrmContext";
 import { useConfirm } from "@/context/ConfirmContext";
-import TeamDrawer from "@/components/TeamDrawer";
+import { useToast } from "@/context/ToastContext";
 import LuxurySelect from "@/components/LuxurySelect";
 import { TableRowsSkeleton } from "@/components/Skeleton";
+
+const TeamDrawer = dynamic(() => import("@/components/TeamDrawer"), {
+  ssr: false,
+});
 
 export default function TeamPage() {
   const { user, refreshAll } = useCrm();
   const confirmAction = useConfirm();
+  const { toastSuccess, withLoader } = useToast();
   const [members, setMembers] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [creating, setCreating] = useState(false);
+  const [deletingId, setDeletingId] = useState(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [drawerState, setDrawerState] = useState({
     open: false,
@@ -47,38 +55,59 @@ export default function TeamPage() {
   const handleCreate = async (e) => {
     e.preventDefault();
     setError("");
-    const res = await fetch("/api/users", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(form),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      setError(data.error || "Failed to create team member");
-      return;
+    setCreating(true);
+    try {
+      await withLoader(async () => {
+        const res = await fetch("/api/users", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(form),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || "Failed to create team member");
+        }
+        setModalOpen(false);
+        setForm({
+          name: "",
+          email: "",
+          password: "",
+          role: "agent",
+          phone: "",
+          department: "Sales",
+        });
+        toastSuccess(
+          `Team member "${data.user?.name || form.name}" created`,
+          "Member Added"
+        );
+        fetchMembers();
+        refreshAll();
+      }, "Creating team member...");
+    } catch (err) {
+      setError(err?.message || "Failed to create team member");
+    } finally {
+      setCreating(false);
     }
-    setModalOpen(false);
-    setForm({
-      name: "",
-      email: "",
-      password: "",
-      role: "agent",
-      phone: "",
-      department: "Sales",
-    });
-    fetchMembers();
-    refreshAll();
   };
 
   const handleUpdate = async (id, patch) => {
-    const res = await fetch(`/api/users/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(patch),
-    });
-    if (res.ok) {
-      fetchMembers();
-      refreshAll();
+    try {
+      await withLoader(async () => {
+        const res = await fetch(`/api/users/${id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(patch),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error || "Failed to update team member");
+        }
+        toastSuccess("Team member updated", "Member Updated");
+        fetchMembers();
+        refreshAll();
+      }, "Updating team member...");
+    } catch {
+      // Error toast handled by withLoader
     }
   };
 
@@ -91,10 +120,22 @@ export default function TeamPage() {
       icon: "trash",
     });
     if (!ok) return;
-    const res = await fetch(`/api/users/${id}`, { method: "DELETE" });
-    if (res.ok) {
-      fetchMembers();
-      refreshAll();
+    setDeletingId(id);
+    try {
+      await withLoader(async () => {
+        const res = await fetch(`/api/users/${id}`, { method: "DELETE" });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error || "Failed to remove team member");
+        }
+        toastSuccess("Team member removed", "Member Removed");
+        fetchMembers();
+        refreshAll();
+      }, "Removing team member...");
+    } catch {
+      // Error toast handled by withLoader
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -236,10 +277,15 @@ export default function TeamPage() {
                         {isAdmin && m.id !== user.id && (
                           <button
                             onClick={() => handleDelete(m.id)}
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 transition-colors cursor-pointer"
+                            disabled={deletingId === m.id}
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 disabled:opacity-60 transition-colors cursor-pointer"
                             title="Delete Member"
                           >
-                            <Trash2 className="h-4 w-4" />
+                            {deletingId === m.id ? (
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : (
+                              <Trash2 className="h-4 w-4" />
+                            )}
                           </button>
                         )}
                       </div>
@@ -338,9 +384,11 @@ export default function TeamPage() {
                 </button>
                 <button
                   type="submit"
-                  className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 cursor-pointer"
+                  disabled={creating}
+                  className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60 cursor-pointer"
                 >
-                  Create Member
+                  {creating && <Loader2 className="h-4 w-4 animate-spin" />}
+                  {creating ? "Creating..." : "Create Member"}
                 </button>
               </div>
             </form>

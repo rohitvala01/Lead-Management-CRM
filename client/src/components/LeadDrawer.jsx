@@ -20,9 +20,11 @@ import {
   Sparkles,
   Check,
   ArrowRight,
+  Loader2,
 } from "lucide-react";
 import { useCrm } from "@/context/CrmContext";
 import { useConfirm } from "@/context/ConfirmContext";
+import { useToast } from "@/context/ToastContext";
 import LuxurySelect from "@/components/LuxurySelect";
 import StatusFollowUpModal from "@/components/StatusFollowUpModal";
 
@@ -72,6 +74,7 @@ export default function LeadDrawer({
 }) {
   const { user, settings, users } = useCrm();
   const confirmAction = useConfirm();
+  const { toastSuccess, withLoader } = useToast();
   const [mounted, setMounted] = useState(false);
   const [animateIn, setAnimateIn] = useState(false);
   const [mode, setMode] = useState(initialMode);
@@ -173,28 +176,29 @@ export default function LeadDrawer({
     setSaving(true);
     setError("");
     try {
-      const res = await fetch(`/api/leads/${leadId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...form,
-          assignedTo: form.assignedTo || null,
-          nextFollowUp: form.nextFollowUp || null,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || "Failed to update lead");
-        setSaving(false);
-        return;
-      }
-      setLead(data.lead);
-      onSaved?.(data.lead);
-      window.dispatchEvent(new Event("crm:refresh-reminders"));
-      setMode("view");
-      fetchDetail();
-    } catch {
-      setError("Network error while saving");
+      await withLoader(async () => {
+        const res = await fetch(`/api/leads/${leadId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            ...form,
+            assignedTo: form.assignedTo || null,
+            nextFollowUp: form.nextFollowUp || null,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || "Failed to update lead");
+        }
+        setLead(data.lead);
+        onSaved?.(data.lead);
+        window.dispatchEvent(new Event("crm:refresh-reminders"));
+        toastSuccess("Lead details updated successfully", "Lead Updated");
+        setMode("view");
+        fetchDetail();
+      }, "Saving lead changes...");
+    } catch (err) {
+      setError(err?.message || "Network error while saving");
     } finally {
       setSaving(false);
     }
@@ -205,15 +209,22 @@ export default function LeadDrawer({
     if (!actContent.trim()) return;
     setPostingAct(true);
     try {
-      const res = await fetch(`/api/leads/${leadId}/activities`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ type: actType, content: actContent }),
-      });
-      if (res.ok) {
+      await withLoader(async () => {
+        const res = await fetch(`/api/leads/${leadId}/activities`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ type: actType, content: actContent }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error || "Failed to add activity");
+        }
         setActContent("");
+        toastSuccess("Activity note added", "Activity Added");
         fetchDetail();
-      }
+      }, "Adding activity...");
+    } catch {
+      // Error toast handled by withLoader
     } finally {
       setPostingAct(false);
     }
@@ -229,12 +240,21 @@ export default function LeadDrawer({
     });
     if (!ok) return;
 
-    const res = await fetch(
-      `/api/leads/${leadId}/activities/${activityId}`,
-      { method: "DELETE" }
-    );
-    if (res.ok) {
-      setActivities((prev) => prev.filter((a) => a.id !== activityId));
+    try {
+      await withLoader(async () => {
+        const res = await fetch(
+          `/api/leads/${leadId}/activities/${activityId}`,
+          { method: "DELETE" }
+        );
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error || "Failed to delete entry");
+        }
+        setActivities((prev) => prev.filter((a) => a.id !== activityId));
+        toastSuccess("Activity log deleted", "Entry Deleted");
+      }, "Deleting entry...");
+    } catch {
+      // Error toast handled by withLoader
     }
   };
 
@@ -242,22 +262,28 @@ export default function LeadDrawer({
     if (!editingActContent.trim()) return;
     setSavingActEdit(true);
     try {
-      const res = await fetch(
-        `/api/leads/${leadId}/activities/${activityId}`,
-        {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ content: editingActContent.trim() }),
+      await withLoader(async () => {
+        const res = await fetch(
+          `/api/leads/${leadId}/activities/${activityId}`,
+          {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ content: editingActContent.trim() }),
+          }
+        );
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error || "Failed to update entry");
         }
-      );
-      if (res.ok) {
-        const data = await res.json();
         setActivities((prev) =>
           prev.map((a) => (a.id === activityId ? data.activity : a))
         );
         setEditingActId(null);
         setEditingActContent("");
-      }
+        toastSuccess("Activity log updated", "Entry Updated");
+      }, "Updating entry...");
+    } catch {
+      // Error toast handled by withLoader
     } finally {
       setSavingActEdit(false);
     }

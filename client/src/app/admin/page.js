@@ -33,6 +33,7 @@ import {
   AlertCircle,
 } from "lucide-react";
 import { AdminOverviewSkeleton, Skeleton } from "@/components/Skeleton";
+import { useToast } from "@/context/ToastContext";
 
 function formatRemaining(expiresAt) {
   if (!expiresAt) return "—";
@@ -46,6 +47,7 @@ function formatRemaining(expiresAt) {
 
 export default function SuperAdminDashboard() {
   const router = useRouter();
+  const { toastSuccess, toastInfo, withLoader } = useToast();
   const [tab, setTab] = useState("overview"); // overview | users | demos | payments
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -88,8 +90,7 @@ export default function SuperAdminDashboard() {
   });
 
   const showToast = (msg) => {
-    setToast(msg);
-    setTimeout(() => setToast(""), 3500);
+    toastSuccess(msg);
   };
 
   const fetchOverview = useCallback(async () => {
@@ -139,28 +140,39 @@ export default function SuperAdminDashboard() {
   }, [drawerUserId, fetchDrawerDetails]);
 
   const handleLogout = async () => {
-    await fetch("/api/super-admin/auth/logout", { method: "POST" });
-    router.push("/admin/login");
+    await withLoader(async () => {
+      await fetch("/api/super-admin/auth/logout", { method: "POST" });
+      toastInfo("Signed out of Super Admin", "Signed Out");
+      router.push("/admin/login");
+    }, "Signing out...");
   };
 
   const copyText = (val, tag) => {
     navigator.clipboard.writeText(val);
     setCopiedId(tag);
+    toastSuccess("Copied to clipboard", "Copied");
     setTimeout(() => setCopiedId(""), 1600);
   };
 
   const patchUser = async (userId, payload, successMessage) => {
     setBusyId(userId);
     try {
-      const res = await fetch(`/api/super-admin/users/${userId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      if (res.ok) {
+      await withLoader(async () => {
+        const res = await fetch(`/api/super-admin/users/${userId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(json.error || "Failed to update user");
+        }
         await fetchOverview();
         if (successMessage) showToast(successMessage);
-      }
+        else showToast("User updated successfully");
+      }, "Updating user...");
+    } catch {
+      // Error toast handled by withLoader
     } finally {
       setBusyId("");
     }
@@ -172,11 +184,17 @@ export default function SuperAdminDashboard() {
     }
     setBusyId(userId);
     try {
-      const res = await fetch(`/api/super-admin/users/${userId}`, { method: "DELETE" });
-      if (res.ok) {
+      await withLoader(async () => {
+        const res = await fetch(`/api/super-admin/users/${userId}`, { method: "DELETE" });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(json.error || "Failed to delete user");
+        }
         await fetchOverview();
         showToast(`Deleted ${email}`);
-      }
+      }, "Deleting user...");
+    } catch {
+      // Error toast handled by withLoader
     } finally {
       setBusyId("");
     }
@@ -187,34 +205,35 @@ export default function SuperAdminDashboard() {
     setAddError("");
     setAddLoading(true);
     try {
-      const res = await fetch("/api/super-admin/users", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(addForm),
-      });
-      const json = await res.json();
-      if (!res.ok) {
-        setAddError(json.error || "Failed to add user");
-        return;
-      }
-      await fetchOverview();
-      setAddModalOpen(false);
-      setAddForm({
-        name: "",
-        email: "",
-        password: "",
-        phone: "",
-        companyName: "",
-        role: "admin",
-        plan: "starter",
-        billingCycle: "monthly",
-        isActive: true,
-      });
-      showToast(
-        `Added ${json.user.email} (Password: ${json.user.visiblePassword})`
-      );
-    } catch {
-      setAddError("Network error while creating user");
+      await withLoader(async () => {
+        const res = await fetch("/api/super-admin/users", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(addForm),
+        });
+        const json = await res.json();
+        if (!res.ok) {
+          throw new Error(json.error || "Failed to add user");
+        }
+        await fetchOverview();
+        setAddModalOpen(false);
+        setAddForm({
+          name: "",
+          email: "",
+          password: "",
+          phone: "",
+          companyName: "",
+          role: "admin",
+          plan: "starter",
+          billingCycle: "monthly",
+          isActive: true,
+        });
+        showToast(
+          `Added ${json.user.email} (Password: ${json.user.visiblePassword})`
+        );
+      }, "Creating user account...");
+    } catch (err) {
+      setAddError(err?.message || "Network error while creating user");
     } finally {
       setAddLoading(false);
     }

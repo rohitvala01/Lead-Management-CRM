@@ -14,8 +14,10 @@ import {
   Calendar,
   Copy,
   Check,
+  Loader2,
 } from "lucide-react";
 import LuxurySelect from "@/components/LuxurySelect";
+import { useToast } from "@/context/ToastContext";
 
 export default function TeamDrawer({
   open,
@@ -26,6 +28,7 @@ export default function TeamDrawer({
   onClose,
   onSaved,
 }) {
+  const { toastSuccess, withLoader } = useToast();
   const [mounted, setMounted] = useState(false);
   const [animateIn, setAnimateIn] = useState(false);
   const [mode, setMode] = useState(initialMode);
@@ -81,32 +84,33 @@ export default function TeamDrawer({
     setSaving(true);
     setError("");
     try {
-      const payload = {
-        name: form.name,
-        email: form.email,
-        phone: form.phone,
-        department: form.department,
-      };
-      if (!isSelf) {
-        payload.role = form.role;
-        payload.isActive = form.isActive;
-      }
+      await withLoader(async () => {
+        const payload = {
+          name: form.name,
+          email: form.email,
+          phone: form.phone,
+          department: form.department,
+        };
+        if (!isSelf) {
+          payload.role = form.role;
+          payload.isActive = form.isActive;
+        }
 
-      const res = await fetch(`/api/users/${member.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || "Failed to update member");
-        setSaving(false);
-        return;
-      }
-      onSaved?.(data.user);
-      setMode("view");
-    } catch {
-      setError("Network error while saving");
+        const res = await fetch(`/api/users/${member.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || "Failed to update member");
+        }
+        toastSuccess("Team member updated", "Member Updated");
+        onSaved?.(data.user);
+        setMode("view");
+      }, "Saving member changes...");
+    } catch (err) {
+      setError(err?.message || "Network error while saving");
     } finally {
       setSaving(false);
     }
@@ -117,17 +121,23 @@ export default function TeamDrawer({
     if (!newPassword || newPassword.length < 6) return;
     setSavingPassword(true);
     try {
-      const res = await fetch(`/api/users/${member.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password: newPassword }),
-      });
-      const data = await res.json();
-      if (res.ok) {
+      await withLoader(async () => {
+        const res = await fetch(`/api/users/${member.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ password: newPassword }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || "Failed to reset password");
+        }
         setResettingPassword(false);
         setNewPassword("");
+        toastSuccess("Password reset successfully", "Password Updated");
         onSaved?.(data.user);
-      }
+      }, "Resetting password...");
+    } catch {
+      // Error toast handled by withLoader
     } finally {
       setSavingPassword(false);
     }
