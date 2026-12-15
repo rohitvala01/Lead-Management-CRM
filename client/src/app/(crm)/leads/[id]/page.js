@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback, use } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
@@ -21,13 +22,21 @@ import {
   Check,
   Pencil,
   ArrowRight,
+  Loader2,
 } from "lucide-react";
 import { useCrm } from "@/context/CrmContext";
 import { useConfirm } from "@/context/ConfirmContext";
-import LeadModal from "@/components/LeadModal";
+import { useToast } from "@/context/ToastContext";
 import LuxurySelect from "@/components/LuxurySelect";
 import { LeadDetailSkeleton } from "@/components/Skeleton";
-import StatusFollowUpModal from "@/components/StatusFollowUpModal";
+
+const LeadModal = dynamic(() => import("@/components/LeadModal"), {
+  ssr: false,
+});
+const StatusFollowUpModal = dynamic(
+  () => import("@/components/StatusFollowUpModal"),
+  { ssr: false }
+);
 
 const ACTIVITY_ICONS = {
   note: MessageSquare,
@@ -44,6 +53,8 @@ export default function LeadDetailPage({ params }) {
   const router = useRouter();
   const { user, settings, users } = useCrm();
   const confirmAction = useConfirm();
+  const { toastSuccess, withLoader } = useToast();
+  const [deletingLead, setDeletingLead] = useState(false);
 
   const [lead, setLead] = useState(null);
   const [activities, setActivities] = useState([]);
@@ -84,13 +95,41 @@ export default function LeadDetailPage({ params }) {
   const canAssign = user?.role === "admin";
 
   const handlePatch = async (patch) => {
-    const res = await fetch(`/api/leads/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(patch),
-    });
-    if (res.ok) {
-      fetchDetail();
+    const isAssign = "assignedTo" in patch;
+    const isPriority = "priority" in patch;
+    const label = isAssign
+      ? "Assigning lead..."
+      : isPriority
+      ? "Updating priority..."
+      : "Updating lead...";
+    try {
+      await withLoader(async () => {
+        const res = await fetch(`/api/leads/${id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(patch),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error || "Failed to update lead");
+        }
+        await fetchDetail();
+        if (isAssign) {
+          const assigneeName = data.lead?.assignedTo?.name;
+          toastSuccess(
+            assigneeName
+              ? `Lead assigned to ${assigneeName}`
+              : "Lead marked as Unassigned",
+            "Lead Assignment"
+          );
+        } else if (isPriority) {
+          toastSuccess(`Priority updated to ${patch.priority}`, "Lead Updated");
+        } else {
+          toastSuccess("Lead updated successfully");
+        }
+      }, label);
+    } catch {
+      // Error toast handled by withLoader
     }
   };
 
@@ -103,8 +142,20 @@ export default function LeadDetailPage({ params }) {
       icon: "trash",
     });
     if (!ok) return;
-    const res = await fetch(`/api/leads/${id}`, { method: "DELETE" });
-    if (res.ok) router.push("/leads");
+    setDeletingLead(true);
+    try {
+      await withLoader(async () => {
+        const res = await fetch(`/api/leads/${id}`, { method: "DELETE" });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error || "Failed to delete lead");
+        }
+        toastSuccess("Lead deleted successfully", "Lead Deleted");
+        router.push("/leads");
+      }, "Deleting lead...");
+    } catch {
+      setDeletingLead(false);
+    }
   };
 
   const handleAddActivity = async (e) => {
@@ -112,15 +163,22 @@ export default function LeadDetailPage({ params }) {
     if (!actContent.trim()) return;
     setPostingAct(true);
     try {
-      const res = await fetch(`/api/leads/${id}/activities`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ type: actType, content: actContent }),
-      });
-      if (res.ok) {
+      await withLoader(async () => {
+        const res = await fetch(`/api/leads/${id}/activities`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ type: actType, content: actContent }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error || "Failed to add activity");
+        }
         setActContent("");
+        toastSuccess("Activity note added", "Activity Added");
         fetchDetail();
-      }
+      }, "Adding activity...");
+    } catch {
+      // Error toast handled by withLoader
     } finally {
       setPostingAct(false);
     }
@@ -442,14 +500,23 @@ export default function LeadDetailPage({ params }) {
                                       icon: "trash",
                                     });
                                     if (!ok) return;
-                                    const res = await fetch(
-                                      `/api/leads/${id}/activities/${act.id}`,
-                                      { method: "DELETE" }
-                                    );
-                                    if (res.ok) {
-                                      setActivities((prev) =>
-                                        prev.filter((a) => a.id !== act.id)
-                                      );
+                                    try {
+                                      await withLoader(async () => {
+                                        const res = await fetch(
+                                          `/api/leads/${id}/activities/${act.id}`,
+                                          { method: "DELETE" }
+                                        );
+                                        const data = await res.json().catch(() => ({}));
+                                        if (!res.ok) {
+                                          throw new Error(data.error || "Failed to delete entry");
+                                        }
+                                        setActivities((prev) =>
+                                          prev.filter((a) => a.id !== act.id)
+                                        );
+                                        toastSuccess("Activity entry deleted", "Entry Deleted");
+                                      }, "Deleting entry...");
+                                    } catch {
+                                      // Error toast handled by withLoader
                                     }
                                   }}
                                   className="rounded-md p-1 text-rose-500 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
@@ -550,20 +617,23 @@ export default function LeadDetailPage({ params }) {
                                 onClick={async () => {
                                   setSavingActEdit(true);
                                   try {
-                                    const res = await fetch(
-                                      `/api/leads/${id}/activities/${act.id}`,
-                                      {
-                                        method: "PATCH",
-                                        headers: {
-                                          "Content-Type": "application/json",
-                                        },
-                                        body: JSON.stringify({
-                                          content: editingActContent.trim(),
-                                        }),
+                                    await withLoader(async () => {
+                                      const res = await fetch(
+                                        `/api/leads/${id}/activities/${act.id}`,
+                                        {
+                                          method: "PATCH",
+                                          headers: {
+                                            "Content-Type": "application/json",
+                                          },
+                                          body: JSON.stringify({
+                                            content: editingActContent.trim(),
+                                          }),
+                                        }
+                                      );
+                                      const data = await res.json().catch(() => ({}));
+                                      if (!res.ok) {
+                                        throw new Error(data.error || "Failed to update entry");
                                       }
-                                    );
-                                    if (res.ok) {
-                                      const data = await res.json();
                                       setActivities((prev) =>
                                         prev.map((a) =>
                                           a.id === act.id ? data.activity : a
@@ -571,7 +641,10 @@ export default function LeadDetailPage({ params }) {
                                       );
                                       setEditingActId(null);
                                       setEditingActContent("");
-                                    }
+                                      toastSuccess("Activity entry updated", "Entry Updated");
+                                    }, "Updating entry...");
+                                  } catch {
+                                    // Error toast handled by withLoader
                                   } finally {
                                     setSavingActEdit(false);
                                   }

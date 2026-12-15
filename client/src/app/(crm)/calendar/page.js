@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback, useMemo } from "react";
+import dynamic from "next/dynamic";
 import {
   CalendarDays,
   ListTodo,
@@ -16,9 +17,13 @@ import {
   CalendarPlus,
 } from "lucide-react";
 import { useCrm } from "@/context/CrmContext";
-import LeadDrawer from "@/components/LeadDrawer";
+import { useToast } from "@/context/ToastContext";
 import { CalendarSkeleton } from "@/components/Skeleton";
 import LuxurySelect from "@/components/LuxurySelect";
+
+const LeadDrawer = dynamic(() => import("@/components/LeadDrawer"), {
+  ssr: false,
+});
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -73,6 +78,7 @@ function formatDateTime(dt) {
 
 export default function CalendarPage() {
   const { user, settings, users } = useCrm();
+  const { toastSuccess, withLoader } = useToast();
   const [leads, setLeads] = useState([]);
   const [loading, setLoading] = useState(true);
   const [viewMode, setViewMode] = useState("calendar"); // "calendar" | "agenda"
@@ -262,15 +268,19 @@ export default function CalendarPage() {
     if (!canEdit || busyId) return;
     setBusyId(lead.id);
     try {
-      const res = await fetch(`/api/leads/${lead.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          nextFollowUp: null,
-          lastContactedAt: new Date().toISOString(),
-        }),
-      });
-      if (res.ok) {
+      await withLoader(async () => {
+        const res = await fetch(`/api/leads/${lead.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            nextFollowUp: null,
+            lastContactedAt: new Date().toISOString(),
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error || "Failed to mark follow-up done");
+        }
         await fetch(`/api/leads/${lead.id}/activities`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -287,7 +297,13 @@ export default function CalendarPage() {
           )
         );
         window.dispatchEvent(new Event("crm:refresh-reminders"));
-      }
+        toastSuccess(
+          `Follow-up completed for ${lead.name}`,
+          "Follow-up Done"
+        );
+      }, "Completing follow-up...");
+    } catch {
+      // Error toast handled by withLoader
     } finally {
       setBusyId(null);
     }
@@ -297,27 +313,37 @@ export default function CalendarPage() {
     if (!canEdit || busyId) return;
     setBusyId(lead.id);
     try {
-      const base = new Date(lead.nextFollowUp);
-      const target = base < new Date() ? new Date() : base;
-      target.setDate(target.getDate() + daysToAdd);
-      if (base < new Date()) {
-        target.setHours(10, 0, 0, 0);
-      }
-      const nextIso = target.toISOString();
+      await withLoader(async () => {
+        const base = new Date(lead.nextFollowUp);
+        const target = base < new Date() ? new Date() : base;
+        target.setDate(target.getDate() + daysToAdd);
+        if (base < new Date()) {
+          target.setHours(10, 0, 0, 0);
+        }
+        const nextIso = target.toISOString();
 
-      const res = await fetch(`/api/leads/${lead.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nextFollowUp: nextIso }),
-      });
-      if (res.ok) {
+        const res = await fetch(`/api/leads/${lead.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ nextFollowUp: nextIso }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error || "Failed to reschedule follow-up");
+        }
         setLeads((prev) =>
           prev.map((l) =>
             l.id === lead.id ? { ...l, nextFollowUp: nextIso } : l
           )
         );
         window.dispatchEvent(new Event("crm:refresh-reminders"));
-      }
+        toastSuccess(
+          `Follow-up rescheduled +${daysToAdd} day${daysToAdd === 1 ? "" : "s"} for ${lead.name}`,
+          "Rescheduled"
+        );
+      }, "Rescheduling follow-up...");
+    } catch {
+      // Error toast handled by withLoader
     } finally {
       setBusyId(null);
     }

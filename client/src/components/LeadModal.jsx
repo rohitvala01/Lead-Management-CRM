@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { X } from "lucide-react";
+import { X, Loader2 } from "lucide-react";
 import { useCrm } from "@/context/CrmContext";
+import { useToast } from "@/context/ToastContext";
 import LuxurySelect from "@/components/LuxurySelect";
 
 function toLocalDateTimeInput(val) {
@@ -17,6 +18,7 @@ function toLocalDateTimeInput(val) {
 
 export default function LeadModal({ open, onClose, onSaved, initialLead = null }) {
   const { user, settings, users } = useCrm();
+  const { toastSuccess, withLoader } = useToast();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -81,30 +83,41 @@ export default function LeadModal({ open, onClose, onSaved, initialLead = null }
     setSaving(true);
 
     try {
-      const url = initialLead ? `/api/leads/${initialLead.id}` : "/api/leads";
-      const method = initialLead ? "PATCH" : "POST";
-      const res = await fetch(url, {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...form,
-          assignedTo: form.assignedTo || null,
-          nextFollowUp: form.nextFollowUp || null,
-        }),
-      });
+      await withLoader(
+        async () => {
+          const url = initialLead
+            ? `/api/leads/${initialLead.id}`
+            : "/api/leads";
+          const method = initialLead ? "PATCH" : "POST";
+          const res = await fetch(url, {
+            method,
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              ...form,
+              assignedTo: form.assignedTo || null,
+              nextFollowUp: form.nextFollowUp || null,
+            }),
+          });
 
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || "Failed to save lead");
-        setSaving(false);
-        return;
-      }
+          const data = await res.json();
+          if (!res.ok) {
+            throw new Error(data.error || "Failed to save lead");
+          }
 
-      onSaved(data.lead);
-      window.dispatchEvent(new Event("crm:refresh-reminders"));
-      onClose();
-    } catch {
-      setError("Network error while saving lead");
+          onSaved(data.lead);
+          window.dispatchEvent(new Event("crm:refresh-reminders"));
+          toastSuccess(
+            initialLead
+              ? `Lead "${data.lead?.name || form.name}" updated`
+              : `Lead "${data.lead?.name || form.name}" created`,
+            initialLead ? "Lead Updated" : "Lead Created"
+          );
+          onClose();
+        },
+        initialLead ? "Saving lead changes..." : "Creating new lead..."
+      );
+    } catch (err) {
+      setError(err?.message || "Network error while saving lead");
     } finally {
       setSaving(false);
     }
@@ -357,8 +370,9 @@ export default function LeadModal({ open, onClose, onSaved, initialLead = null }
               <button
                 type="submit"
                 disabled={saving}
-                className="w-full sm:w-auto rounded-xl bg-indigo-600 px-5 py-2.5 sm:py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60 cursor-pointer"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 sm:py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60 cursor-pointer"
               >
+                {saving && <Loader2 className="h-4 w-4 animate-spin" />}
                 {saving ? "Saving..." : initialLead ? "Save Changes" : "Create Lead"}
               </button>
             </div>

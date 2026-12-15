@@ -1,8 +1,17 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { ShieldAlert } from "lucide-react";
 import { useCrm } from "@/context/CrmContext";
-import IntegrationsManager from "@/components/IntegrationsManager";
+import { IntegrationsSkeleton } from "@/components/Skeleton";
+
+const IntegrationsManager = dynamic(
+  () => import("@/components/IntegrationsManager"),
+  {
+    ssr: false,
+    loading: () => <IntegrationsSkeleton count={5} />,
+  }
+);
 
 export default function IntegrationsPage() {
   const { user } = useCrm();

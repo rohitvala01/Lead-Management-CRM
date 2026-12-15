@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { useCrm } from "@/context/CrmContext";
 import { useConfirm } from "@/context/ConfirmContext";
+import { useToast } from "@/context/ToastContext";
 import LuxurySelect from "@/components/LuxurySelect";
 import { PLATFORM_DEFINITIONS } from "@/lib/integrationPlatforms";
 import { IntegrationsSkeleton } from "@/components/Skeleton";
@@ -257,6 +258,7 @@ function MultiUserSelect({ selectedIds = [], users = [], onChange }) {
 export default function IntegrationsManager() {
   const { settings, users } = useCrm();
   const confirmAction = useConfirm();
+  const { toastSuccess, toastError, withLoader } = useToast();
 
   const [integrations, setIntegrations] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -378,65 +380,63 @@ export default function IntegrationsManager() {
     // Validate required fields
     for (const f of plat.fields) {
       if (f.required && !String(draft.config?.[f.key] || "").trim()) {
-        setPlatformFeedback(
-          plat.id,
-          "error",
-          `Please fill in required field: ${f.label}`
-        );
+        const msg = `Please fill in required field: ${f.label}`;
+        setPlatformFeedback(plat.id, "error", msg);
+        toastError(msg);
         return;
       }
     }
 
     setSavingPlatform(plat.id);
     try {
-      const selectedUsers = Array.isArray(draft.assignedUsers)
-        ? draft.assignedUsers.filter(Boolean)
-        : [];
-      const payload = {
-        name: plat.name,
-        platform: plat.id,
-        source: draft.source || plat.defaultSource,
-        defaultStatus: draft.defaultStatus || "new",
-        assignedTo: selectedUsers.length === 1 ? selectedUsers[0] : null,
-        assignedUsers: selectedUsers,
-        config: draft.config || {},
-        isConnected: true,
-        isActive: true,
-      };
+      await withLoader(async () => {
+        const selectedUsers = Array.isArray(draft.assignedUsers)
+          ? draft.assignedUsers.filter(Boolean)
+          : [];
+        const payload = {
+          name: plat.name,
+          platform: plat.id,
+          source: draft.source || plat.defaultSource,
+          defaultStatus: draft.defaultStatus || "new",
+          assignedTo: selectedUsers.length === 1 ? selectedUsers[0] : null,
+          assignedUsers: selectedUsers,
+          config: draft.config || {},
+          isConnected: true,
+          isActive: true,
+        };
 
-      const res = existing
-        ? await fetch(`/api/integrations/${existing.id}`, {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload),
-          })
-        : await fetch("/api/integrations", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload),
+        const res = existing
+          ? await fetch(`/api/integrations/${existing.id}`, {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(payload),
+            })
+          : await fetch("/api/integrations", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(payload),
+            });
+
+        if (res.ok) {
+          const { integration } = await res.json();
+          setIntegrations((prev) => {
+            const exists = prev.some((item) => item.id === integration.id);
+            return exists
+              ? prev.map((item) => (item.id === integration.id ? integration : item))
+              : [integration, ...prev];
           });
-
-      if (res.ok) {
-        const { integration } = await res.json();
-        setIntegrations((prev) => {
-          const exists = prev.some((item) => item.id === integration.id);
-          return exists
-            ? prev.map((item) => (item.id === integration.id ? integration : item))
-            : [integration, ...prev];
-        });
-        setPlatformFeedback(
-          plat.id,
-          "success",
-          `${plat.name} saved & connected!`
-        );
-      } else {
-        const err = await res.json();
-        setPlatformFeedback(
-          plat.id,
-          "error",
-          err.error || "Failed to save integration"
-        );
-      }
+          const msg = `${plat.name} saved & connected!`;
+          setPlatformFeedback(plat.id, "success", msg);
+          toastSuccess(msg, "Integration Saved");
+        } else {
+          const err = await res.json();
+          const msg = err.error || "Failed to save integration";
+          setPlatformFeedback(plat.id, "error", msg);
+          throw new Error(msg);
+        }
+      }, `Saving ${plat.name}...`);
+    } catch {
+      // Error toast handled by withLoader
     } finally {
       setSavingPlatform("");
     }
@@ -444,79 +444,98 @@ export default function IntegrationsManager() {
 
   const handleToggleActive = async (plat, existing) => {
     if (!existing) return;
-    const res = await fetch(`/api/integrations/${existing.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ isActive: !existing.isActive }),
-    });
-    if (res.ok) {
-      const { integration } = await res.json();
-      setIntegrations((prev) =>
-        prev.map((item) => (item.id === integration.id ? integration : item))
-      );
+    try {
+      await withLoader(async () => {
+        const res = await fetch(`/api/integrations/${existing.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ isActive: !existing.isActive }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error || "Failed to update integration status");
+        }
+        const { integration } = data;
+        setIntegrations((prev) =>
+          prev.map((item) => (item.id === integration.id ? integration : item))
+        );
+        toastSuccess(
+          `${plat.name} ${integration.isActive ? "activated" : "paused"}`,
+          "Integration Status"
+        );
+      }, `Updating ${plat.name}...`);
+    } catch {
+      // Error toast handled by withLoader
     }
   };
 
   const handleRegenerateVerifyToken = async (plat, existing) => {
     if (!existing) return;
-    const res = await fetch(`/api/integrations/${existing.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        regenerateVerifyToken: true,
-        regenerateKey: true,
-      }),
-    });
-    if (res.ok) {
-      const { integration } = await res.json();
-      setIntegrations((prev) =>
-        prev.map((item) => (item.id === integration.id ? integration : item))
-      );
-      setPlatformFeedback(plat.id, "success", "Credentials regenerated.");
+    try {
+      await withLoader(async () => {
+        const res = await fetch(`/api/integrations/${existing.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            regenerateVerifyToken: true,
+            regenerateKey: true,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error || "Failed to regenerate credentials");
+        }
+        const { integration } = data;
+        setIntegrations((prev) =>
+          prev.map((item) => (item.id === integration.id ? integration : item))
+        );
+        setPlatformFeedback(plat.id, "success", "Credentials regenerated.");
+        toastSuccess(`${plat.name} credentials regenerated`, "Credentials Updated");
+      }, "Regenerating credentials...");
+    } catch {
+      // Error toast handled by withLoader
     }
   };
 
   const handleSendTestLead = async (plat) => {
     let existing = integrations.find((i) => i.platform === plat.id);
     if (!existing) {
-      setPlatformFeedback(
-        plat.id,
-        "error",
-        "Please click 'Save & Connect' first before sending a test lead."
-      );
+      const msg = "Please click 'Save & Connect' first before sending a test lead.";
+      setPlatformFeedback(plat.id, "error", msg);
+      toastError(msg);
       return;
     }
     setTestingPlatform(plat.id);
     try {
-      const res = await fetch(plat.webhookPath, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-api-key": existing.apiKey,
-        },
-        body: JSON.stringify({
-          name: `Test Lead (${plat.name})`,
-          email: `test.${plat.id}@example.com`,
-          phone: "+91 98765 00000",
-          company: "Sample Prospect Co.",
-          notesSummary: `Automated test lead captured from ${plat.name} Integration Hub.`,
-        }),
-      });
-      const data = await res.json();
-      if (res.ok) {
-        await fetchIntegrations();
-        setPlatformFeedback(
-          plat.id,
-          "success",
-          `Test lead created (${data.leadCode})! Check your Leads page.`
-        );
-      } else {
-        setPlatformFeedback(
-          plat.id,
-          "error",
-          data.error || "Test webhook failed"
-        );
-      }
+      await withLoader(async () => {
+        const res = await fetch(plat.webhookPath, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-api-key": existing.apiKey,
+          },
+          body: JSON.stringify({
+            name: `Test Lead (${plat.name})`,
+            email: `test.${plat.id}@example.com`,
+            phone: "+91 98765 00000",
+            company: "Sample Prospect Co.",
+            notesSummary: `Automated test lead captured from ${plat.name} Integration Hub.`,
+          }),
+        });
+        const data = await res.json();
+        if (res.ok) {
+          await fetchIntegrations();
+          const msg = `Test lead created (${data.leadCode})! Check your Leads page.`;
+          setPlatformFeedback(plat.id, "success", msg);
+          toastSuccess(msg, "Test Lead Sent");
+        } else {
+          const msg = data.error || "Test webhook failed";
+          setPlatformFeedback(plat.id, "error", msg);
+          throw new Error(msg);
+        }
+      }, `Sending test lead to ${plat.name}...`);
+    } catch {
+      // Error toast handled by withLoader
     } finally {
       setTestingPlatform("");
     }
@@ -528,17 +547,21 @@ export default function IntegrationsManager() {
     if (!newCustom.name.trim()) return;
     setCreatingCustom(true);
     try {
-      const res = await fetch("/api/integrations", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...newCustom,
-          platform: "custom",
-          isConnected: true,
-        }),
-      });
-      if (res.ok) {
-        const { integration } = await res.json();
+      await withLoader(async () => {
+        const res = await fetch("/api/integrations", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            ...newCustom,
+            platform: "custom",
+            isConnected: true,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error || "Failed to create API key");
+        }
+        const { integration } = data;
         setIntegrations((prev) => [integration, ...prev]);
         setRevealedKeys((prev) => ({ ...prev, [integration.id]: true }));
         setNewCustom({
@@ -548,7 +571,10 @@ export default function IntegrationsManager() {
           assignedTo: "",
           assignedUsers: [],
         });
-      }
+        toastSuccess(`API key "${integration.name}" created`, "API Key Created");
+      }, "Creating API key...");
+    } catch {
+      // Error toast handled by withLoader
     } finally {
       setCreatingCustom(false);
     }
@@ -564,9 +590,18 @@ export default function IntegrationsManager() {
       icon: "trash",
     });
     if (!ok) return;
-    const res = await fetch(`/api/integrations/${id}`, { method: "DELETE" });
-    if (res.ok) {
-      setIntegrations((prev) => prev.filter((item) => item.id !== id));
+    try {
+      await withLoader(async () => {
+        const res = await fetch(`/api/integrations/${id}`, { method: "DELETE" });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error || "Failed to delete API key");
+        }
+        setIntegrations((prev) => prev.filter((item) => item.id !== id));
+        toastSuccess("API key deleted", "API Key Deleted");
+      }, "Deleting API key...");
+    } catch {
+      // Error toast handled by withLoader
     }
   };
 
